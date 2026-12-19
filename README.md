@@ -1,0 +1,50 @@
+# Veritas · Clip lab 0.1
+
+Explore what a silent video can tell you, then measure where the transcription fails. The dashboard connects a visual-only English decoder to eye and mouth close-ups, estimated blink events, and synchronized audio and movement traces. One local Go process serves the app. No account, API key, Node build, Python service or GPU setup required.
+
+This is an experimental clip reviewer. It cannot determine truthfulness, intent or emotional state. Treat every predicted word as unverified.
+
+## Run
+
+Use a supported Go release (module floor 1.22), a recent desktop Chromium browser with WebGL and WebAssembly, a POSIX shell, curl, tar and shasum. On Arch, shasum ships with Perl. On macOS use a current Go installation. Run from this folder.
+
+~~~sh
+sh setup.sh
+go run .
+~~~
+
+Visit http://127.0.0.1:8787 explicitly. The default install enables motion analysis. To include the English lip reader, review NOTICE.md and the linked research-only model terms. For eligible use, run the following instead of the basic installer, then start the server or reload the page.
+
+~~~sh
+sh setup.sh --research
+~~~
+
+Research setup includes the basic assets and roughly 203 MB of optional model weights. Downloads require Internet access. SHA-256 checks protect against changed payloads. To remove all downloaded assets, stop the app and move web/assets outside the project. A basic install alone will not remove a previous research install.
+
+## First run
+
+1. Choose a 2–5 second clip of yourself in good light, with a single face filling much of the frame. The hard limits are 0.5–12 seconds and 100 MiB. Browser codec support varies. Keep the full face visible. Use footage you have permission to analyze.
+2. Open the file and select **Analyze**. Keep this tab active. Two seek passes can take longer than playback. The first pass samples the face. Research mode then aligns the mouth and decodes the entire utterance. Missing detections can block transcription while leaving the measurements available.
+3. Play or click the graphs to inspect a moment. The eye tiles follow screen position. Iris span is the average horizontal landmark distance in source pixels. Lid openness and jaw scores are model outputs. Blink events use a close/reopen threshold. The first-channel RMS trace has a −90 dBFS floor. These values have no medical or lie-detection interpretation.
+4. Expand **Compare with known words** after inference. Enter a human-verified transcript. Word error rate (WER) is the minimum number of word edits divided by reference word count. Insertions can push it over 100%. The scorer lowercases, removes straight and curly apostrophes and splits at other punctuation. A blank decoder result counts as deletions. An unavailable prediction cannot be scored.
+5. Export JSON to keep the result. The report includes predicted text, optional WER and per-frame measurements, excluding face coordinates, source media, reference text and file name. Treat reports as sensitive. Reload to clear the UI.
+
+For a strict blind test, strip the audio track before opening the clip. A silent WebM with frequent keyframes also makes random seeks easier.
+
+~~~sh
+ffmpeg -i input.mp4 -t 4 -an -vf fps=25 -c:v libvpx-vp9 -g 10 -crf 24 -b:v 0 silent.webm
+~~~
+
+## Local data flow
+
+Media stays in the browser. Only the optional reference and prediction go to the local Go word scorer. No cloud analysis, analytics or project database. Use a private browser profile without extensions for sensitive work. Keep this server on loopback and do not expose it through a reverse proxy. Web content is served from web/ so keep private clips outside it.
+
+## Development
+
+~~~sh
+go test ./...
+go vet ./...
+node --test speech.test.mjs
+~~~
+
+Node 20+ is only for the optional JavaScript tests. See [ROADMAP.md](ROADMAP.md) and [IMPLEMENTATION.md](IMPLEMENTATION.md) for the next milestones and test protocol. The source license is Apache-2.0. Separate model terms apply.
