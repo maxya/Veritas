@@ -4,11 +4,18 @@ cd "$(dirname "$0")"
 mkdir -p web/assets
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+verify() {
+ if command -v sha256sum >/dev/null 2>&1; then
+  sha256sum -c -
+ else
+  shasum -a 256 -c -
+ fi
+}
 fetch() {
  echo "Checking $1"
- if [ -f "$1" ] && echo "$2  $1" | shasum -a 256 -c - >/dev/null 2>&1; then return; fi
+ if [ -f "$1" ] && echo "$2  $1" | verify >/dev/null 2>&1; then return; fi
  curl --proto '=https' --proto-redir '=https' -fLsS --retry 2 "$3" -o "$tmp/in"
- echo "$2  $tmp/in" | shasum -a 256 -c -
+ echo "$2  $tmp/in" | verify
  mv "$tmp/in" "$1"
 }
 cd web/assets

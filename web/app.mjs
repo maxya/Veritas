@@ -15,7 +15,7 @@ async function setup() {
   research = (await (await fetch("/api/status")).json()).research;
   $("#model").textContent = research
     ? "Auto-AVSR · experimental English · research use"
-    : "Motion only · install with sh setup.sh --research for visual speech.";
+    : "Motion only · see README for research model setup.";
   const { FaceLandmarker, FaceDetector, FilesetResolver } =
     await import("./assets/vision_bundle.mjs");
   const wasm = await FilesetResolver.forVisionTasks("/assets/wasm");
@@ -33,7 +33,7 @@ const ready = setup()
   .then(() => true)
   .catch((e) => {
     console.error(e);
-    msg("Model load failed. Run sh setup.sh and reload.");
+    msg("Model load failed. Check model setup in README and reload.");
     return false;
   });
 function seek(t, signal) {
@@ -96,7 +96,7 @@ $("#file").onchange = async (e) => {
     msg("Loading local models…");
     const loaded = await ready;
     if (id !== generation) return;
-    if (!loaded) return msg("Run sh setup.sh and reload.");
+    if (!loaded) return msg("Check model setup in README and reload.");
     {
       clip = f;
       msg(

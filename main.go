@@ -76,16 +76,21 @@ func handler() http.Handler {
 }
 func main() {
 	bench := flag.Bool("bench", false, "serve on a private ephemeral loopback port")
+	container := flag.Bool("container", false, "listen on container interfaces behind a loopback-only published port")
 	flag.Parse()
-	if *bench {
-		addr = "127.0.0.1:0"
+	bind := addr
+	if *container {
+		bind = "0.0.0.0:8787"
 	}
-	listener, err := net.Listen("tcp", addr)
+	if *bench {
+		bind = "127.0.0.1:0"
+	}
+	listener, err := net.Listen("tcp", bind)
 	if err != nil {
 		log.Fatal(err)
 	}
-	addr = listener.Addr().String()
 	if *bench {
+		addr = listener.Addr().String()
 		fmt.Println("http://" + addr)
 	} else {
 		log.Print("Open http://" + addr)

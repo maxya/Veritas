@@ -46,7 +46,9 @@ function manifest(path) {
 
 const timeout = Number(process.env.TRIAL_MS ?? 180000);
 const base = external(os.tmpdir());
-const out = fs.mkdtempSync(join(base, "veritas-results-"));
+const out = fs.mkdtempSync(
+  join(external(process.env.VERITAS_RESULTS || base), "veritas-results-"),
+);
 const tmp = fs.mkdtempSync(join(base, "veritas-work-"));
 console.log(out);
 const rows = [],
@@ -82,11 +84,12 @@ for (const sig of ["SIGINT", "SIGTERM"])
   });
 
 async function start() {
-  const bin = join(tmp, "server");
-  execFileSync("go", ["build", "-o", bin, "."], {
-    timeout: 120000,
-    stdio: "ignore",
-  });
+  const bin = process.env.VERITAS_SERVER || join(tmp, "server");
+  if (!process.env.VERITAS_SERVER)
+    execFileSync("go", ["build", "-o", bin, "."], {
+      timeout: 120000,
+      stdio: "ignore",
+    });
   server = spawn(bin, ["-bench"], { stdio: ["ignore", "pipe", "ignore"] });
   origin = await new Promise((resolve, reject) => {
     const timer = setTimeout(reject, 10000);

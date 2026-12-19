@@ -49,3 +49,23 @@ func TestControlScoreAndWorkerPolicy(t *testing.T) {
 		}
 	}
 }
+
+func TestPublishedOrigin(t *testing.T) {
+	for _, tc := range []struct {
+		host, origin string
+		status       int
+	}{
+		{"127.0.0.1:8787", "http://127.0.0.1:8787", 200},
+		{"0.0.0.0:8787", "", 403},
+		{"app:8787", "", 403},
+		{"127.0.0.1:8787", "http://app:8787", 403},
+	} {
+		req := httptest.NewRequest("GET", "http://"+tc.host+"/api/status", nil)
+		req.Header.Set("Origin", tc.origin)
+		res := httptest.NewRecorder()
+		handler().ServeHTTP(res, req)
+		if res.Code != tc.status {
+			t.Fatalf("%s %s: %d", tc.host, tc.origin, res.Code)
+		}
+	}
+}

@@ -1,0 +1,52 @@
+name: veritas
+services:
+  assets:
+    build:
+      context: .
+      target: assets
+    environment:
+      VERITAS_RESEARCH: ${VERITAS_RESEARCH:-0}
+    volumes:
+      - models:/app/web/assets
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      target: app
+    depends_on:
+      assets:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - models:/app/web/assets:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8787/api/status"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  bench:
+    profiles: [bench]
+    build:
+      context: .
+      target: bench
+    depends_on:
+      assets:
+        condition: service_completed_successfully
+    init: true
+    network_mode: none
+    shm_size: 1gb
+    environment:
+      CHALLENGES: ${CHALLENGES:-0}
+      TRIAL_MS: ${TRIAL_MS:-180000}
+    volumes:
+      - models:/app/web/assets:ro
+      - results:/results
+volumes:
+  models:
+  results:

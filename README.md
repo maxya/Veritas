@@ -1,10 +1,45 @@
-# Veritas · Clip lab 0.1
+# Veritas · Clip lab 0.2
 
 Explore what a silent video can tell you, then measure where the transcription fails. The dashboard connects a visual-only English decoder to eye and mouth close-ups, estimated blink events, and synchronized audio and movement traces. One local Go process serves the app. No account, API key, Node build, Python service or GPU setup required.
 
 This is an experimental clip reviewer. It cannot determine truthfulness, intent or emotional state. Treat every predicted word as unverified.
 
-## Run
+## Run with Docker Compose
+
+From this directory run the following with Docker Desktop running.
+
+~~~sh
+docker compose up --build -d
+docker compose ps
+curl -fsS http://127.0.0.1:8787/api/status
+~~~
+
+Open http://127.0.0.1:8787 in Chromium. Use this exact address for the host and origin checks. The app image serves the frontend, worker and Go API on one origin. Interactive inference runs in the visiting browser so selected media stays there. The automated benchmark runs its own Chromium, FFmpeg, frontend and Go server entirely inside Docker. Neither mode requires a host Go, Node or FFmpeg installation.
+
+The one-shot assets service downloads and verifies motion assets on first start. For eligible research use after reviewing NOTICE.md and model terms, run the following and reload the page. Expect research to change from false to true.
+
+~~~sh
+VERITAS_RESEARCH=1 docker compose up --build -d
+~~~
+
+The app and benchmark mount the models volume read-only. An existing research install persists across restarts and a basic startup does not remove it. Images contain no downloaded models. Use `docker compose logs assets app` for diagnostics and `docker compose down` to stop without removing volumes.
+
+### Container benchmark
+
+~~~sh
+docker compose run --rm --build bench
+docker compose run --rm --no-deps --entrypoint sh bench -c 'cat /results/veritas-results-*/aggregate.md'
+~~~
+
+The benchmark has loopback only. The second command prints all retained aggregates from the private results volume. To use real data, set PILOT to an absolute directory outside the checkout containing pilot.jsonl and its relative clips. Mount only that directory, read-only. Ensure the container node user can read it.
+
+~~~sh
+VERITAS_RESEARCH=1 CHALLENGES=1 docker compose run --rm --build -v "$PILOT:/pilot:ro" bench /pilot/pilot.jsonl
+~~~
+
+Keep reports private. For offline restarts after successful setup, use the existing images and verified volume. The installer checks the local receipt before fetching anything.
+
+## Optional native development
 
 Use a supported Go release (module floor 1.22), a recent desktop Chromium browser with WebGL and WebAssembly, a POSIX shell, curl, tar and shasum. On Arch, shasum ships with Perl. On macOS use a current Go installation. Run from this folder.
 
@@ -53,7 +88,7 @@ Node 20+ is only for the optional JavaScript tests. See [ROADMAP.md](ROADMAP.md)
 
 See [the validation report](VALIDATION.md) for measured results and outstanding checks. The app still runs with Go and a browser alone. Cancel or open another file to interrupt analysis. Open the app at `http://127.0.0.1:8787/#debug` before analyzing to see an in-memory sheet of aligned mouths in research mode. Switching files or reanalyzing clears it. The sheet is excluded from exports.
 
-For benchmarking add Node 20+, FFmpeg with libvpx and libopus, and the locked Playwright development dependency. From the project root, prepare once with `npm ci`, `npx playwright install chromium` and `sh setup.sh`. Set CHROMIUM to an existing compatible executable to skip the browser download. Eligible research users should review NOTICE.md and run `sh setup.sh --research` **even after a 0.1 install** to extract the module worker runtime. Installation needs network access. Trials use loopback only.
+For native benchmarking add Node 20+, FFmpeg with libvpx and libopus, and the locked Playwright development dependency. From the project root, prepare once with `npm ci`, `npx playwright install chromium` and `sh setup.sh`. Set CHROMIUM to an existing compatible executable to skip the browser download. Eligible research users should review NOTICE.md and run `sh setup.sh --research` **even after a 0.1 install** to extract the module worker runtime. Installation needs network access. Trials use loopback only.
 
 Run generated controls with one command.
 
