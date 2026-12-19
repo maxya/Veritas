@@ -6,7 +6,7 @@ This is an experimental clip reviewer. It cannot determine truthfulness, intent 
 
 ## Run with Docker Compose
 
-From this directory run the following with Docker Desktop running.
+Use Docker Engine with the Compose plugin on Linux, or Docker Desktop. The automated stack includes Chromium, Playwright, Go, Node and FFmpeg. No GPU or host language toolchain is needed. Start in this directory.
 
 ~~~sh
 docker compose up --build -d
@@ -16,7 +16,7 @@ curl -fsS http://127.0.0.1:8787/api/status
 
 Open http://127.0.0.1:8787 in Chromium. Use this exact address for the host and origin checks. The app image serves the frontend, worker and Go API on one origin. Interactive inference runs in the visiting browser so selected media stays there. The automated benchmark runs its own Chromium, FFmpeg, frontend and Go server entirely inside Docker. Neither mode requires a host Go, Node or FFmpeg installation.
 
-The one-shot assets service downloads and verifies motion assets on first start. For eligible research use after reviewing NOTICE.md and model terms, run the following and reload the page. Expect research to change from false to true.
+The one-shot assets service downloads and verifies motion assets on first start. For eligible research use after reviewing NOTICE.md and model terms, run the following and reload the page. Check that motion is true and research changes from false to true. The health check tests readable, nonempty motion assets. The installer verifies hashes.
 
 ~~~sh
 VERITAS_RESEARCH=1 docker compose up --build -d
@@ -37,7 +37,32 @@ The benchmark has loopback only. The second command prints all retained aggregat
 VERITAS_RESEARCH=1 CHALLENGES=1 docker compose run --rm --build -v "$PILOT:/pilot:ro" bench /pilot/pilot.jsonl
 ~~~
 
-Keep reports private. For offline restarts after successful setup, use the existing images and verified volume. The installer checks the local receipt before fetching anything.
+A passing control run checks the generated videos and browser runtime. With research assets it also exercises the real module worker on constant tensors and a drawn face. These controls have no reference words. They cannot establish speech accuracy or audio independence. Read the aggregate for sample counts and failures.
+
+To copy a specific report privately, use the directory name printed by that run. The example creates a fresh directory outside the checkout and never mounts a host results directory into the container.
+
+~~~sh
+RUN=veritas-results-XXXXXX
+DEST=$(mktemp -d /tmp/veritas-private-XXXXXXXX)
+docker compose run --rm --no-deps -T --entrypoint tar bench -C "/results/$RUN" -cf - aggregate.md trials.jsonl | tar -xf - -C "$DEST"
+echo "$DEST"
+~~~
+
+Keep both files private. The temporary directory can disappear on reboot. For offline starts with installed assets and images, rebuilds, logs, tests and shutdown use these commands as needed.
+
+~~~sh
+docker compose up -d --no-build --pull never
+docker compose run --rm --no-deps --pull never bench
+docker compose --profile bench build --progress=plain
+docker compose up -d --force-recreate --wait
+docker compose logs assets app
+# Run the Go tests, gofmt check, vet, JS tests and FFmpeg tests from scratch
+docker compose --profile bench build --no-cache --progress=plain
+docker compose run --rm --no-deps --entrypoint sh bench -c 'node --test speech.test.mjs tools/*.test.mjs'
+docker compose down
+~~~
+
+The build context uses an allowlist. Keep new runtime files in sync with .dockerignore. The models and results volumes survive shutdown. The default results user is UID 1000. Do not use `down -v` to stop the app.
 
 ## Optional native development
 
@@ -88,7 +113,7 @@ Node 20+ is only for the optional JavaScript tests. See [ROADMAP.md](ROADMAP.md)
 
 See [the validation report](VALIDATION.md) for measured results and outstanding checks. The app still runs with Go and a browser alone. Cancel or open another file to interrupt analysis. Open the app at `http://127.0.0.1:8787/#debug` before analyzing to see an in-memory sheet of aligned mouths in research mode. Switching files or reanalyzing clears it. The sheet is excluded from exports.
 
-For native benchmarking add Node 20+, FFmpeg with libvpx and libopus, and the locked Playwright development dependency. From the project root, prepare once with `npm ci`, `npx playwright install chromium` and `sh setup.sh`. Set CHROMIUM to an existing compatible executable to skip the browser download. Eligible research users should review NOTICE.md and run `sh setup.sh --research` **even after a 0.1 install** to extract the module worker runtime. Installation needs network access. Trials use loopback only.
+For native benchmarking add Node 20+, FFmpeg with libvpx, libx264 and libopus, and the locked Playwright development dependency. From the project root, prepare once with `npm ci`, `npx playwright install chromium` and `sh setup.sh`. Set CHROMIUM to an existing compatible executable to skip the browser download. Eligible research users should review NOTICE.md and run `sh setup.sh --research` **even after a 0.1 install** to extract the module worker runtime. Installation needs network access. Trials use loopback only.
 
 Run generated controls with one command.
 

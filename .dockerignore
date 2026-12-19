@@ -24,3 +24,4 @@ tools/**
 !tools/bench.test.mjs
 !tools/media.test.mjs
 !tools/ui.test.mjs
+!tools/portrait.mjs

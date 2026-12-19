@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { controls, challenges, markers, ff } from "./media.mjs";
+import { controls, challenges, markers, variants, ff } from "./media.mjs";
 
 test("FFmpeg generates matched video, silent and 500 Hz tracks and ordered markers", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "veritas-media-"));
@@ -27,4 +27,15 @@ test("FFmpeg generates matched video, silent and 500 Hz tracks and ordered marke
   assert.equal(challenges(dir, silent, silent).length, 4);
   const { reference } = markers(dir);
   assert.equal(reference.length, 50);
+});
+
+test("VFR drops every third marker and rotation changes display dimensions", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "veritas-layout-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const { vfr, rotated, mirrored } = variants(dir, markers(dir));
+  const rgb = (file, filter) => ff("-i", file, "-vf", filter, "-fps_mode", "passthrough",
+    "-pix_fmt", "rgb24", "-f", "rawvideo", "-");
+  assert.equal(rgb(vfr, "scale=1:1").length, 33 * 3);
+  assert.ok(rgb(rotated, "crop=2:2:20:140")[0] > 230);
+  assert.ok(rgb(mirrored, "crop=2:2:140:20")[0] > 230);
 });

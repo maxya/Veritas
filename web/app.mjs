@@ -223,10 +223,16 @@ $("#run").onclick = async () => {
         if (sheet) document.querySelector("main").append(sheet);
         const keys = frames.map((f) => f.keys),
           x = new Float32Array(n * 7744);
+        let usable = true;
         for (let i = 0; i < n; i++) {
           await seek(frames[i].t, signal);
           signal.throwIfAborted();
-          crop(ctx, v, transform(keys, i), x, i);
+          if (!crop(ctx, v, transform(keys, i), x, i)) {
+            usable = false;
+            result.reason = "Mouth region has no visible detail";
+            if (sheet) sheet.remove();
+            break;
+          }
           if (sheet)
             sheet
               .getContext("2d")
@@ -234,11 +240,13 @@ $("#run").onclick = async () => {
           pr.value = 0.48 + (0.42 * (i + 1)) / n;
           msg("Aligning lips · " + (i + 1) + " / " + n);
         }
-        msg("Decoding visual speech locally…");
-        const visual = await infer(x, n, signal);
-        signal.throwIfAborted();
-        result.visual = visual;
-        result.reason = result.visual ? "" : "Decoder returned no words";
+        if (usable) {
+          msg("Decoding visual speech locally…");
+          const visual = await infer(x, n, signal);
+          signal.throwIfAborted();
+          result.visual = visual;
+          result.reason = result.visual ? "" : "Decoder returned no words";
+        }
       }
     }
     pr.value = 1;

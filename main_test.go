@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 )
@@ -67,5 +68,31 @@ func TestPublishedOrigin(t *testing.T) {
 		if res.Code != tc.status {
 			t.Fatalf("%s %s: %d", tc.host, tc.origin, res.Code)
 		}
+	}
+}
+
+func TestMissingAssets(t *testing.T) {
+	dir := t.TempDir()
+	old, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chdir(old)
+	if err = os.MkdirAll("web/assets", 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile("web/assets/face.task", nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if readableAssets("face.task") || readableAssets("missing") || readableAssets(".") {
+		t.Fatal("accepted unusable assets")
+	}
+	res := httptest.NewRecorder()
+	handler().ServeHTTP(res, httptest.NewRequest("GET", "http://"+addr+"/api/status", nil))
+	if !strings.Contains(res.Body.String(), `"motion":false`) {
+		t.Fatal(res.Body)
 	}
 }

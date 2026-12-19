@@ -3,7 +3,7 @@ WORKDIR /src
 COPY go.mod main.go main_test.go ./
 COPY web/ ./web/
 ENV CGO_ENABLED=0
-RUN go test -count=1 ./... && go vet ./... && go build -trimpath -o /veritas .
+RUN test -z "$(gofmt -l *.go)" && go test ./... && go test -count=1 ./... && go vet ./... && go build -trimpath -o /veritas .
 
 FROM alpine:3.23 AS assets
 RUN apk add --no-cache ca-certificates curl tar coreutils
@@ -26,7 +26,7 @@ COPY tools/ ./tools/
 COPY speech.test.mjs ./
 ENV CHROMIUM=/usr/bin/chromium VERITAS_SERVER=/usr/local/bin/veritas VERITAS_RESULTS=/results
 USER node
-RUN node --test speech.test.mjs tools/*.test.mjs
+RUN node --test speech.test.mjs && node --test tools/*.test.mjs
 ENTRYPOINT ["node", "tools/bench.mjs"]
 
 FROM alpine:3.23 AS app

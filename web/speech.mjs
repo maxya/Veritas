@@ -56,6 +56,14 @@ export function crop(ctx, img, t, out, index) {
     out[index * 7744 + j / 4] =
       ((0.299 * p[j] + 0.587 * p[j + 1] + 0.114 * p[j + 2]) / 255 - 0.421) /
       0.165;
+  // An exactly flat central patch has no usable lip texture. Restrict this
+  // check to identical pixels, without estimating a low-contrast threshold.
+  for (let y = 38; y < 50; y++)
+    for (let x = 36; x < 52; x++)
+      for (let k = 0; k < 3; k++)
+        if (p[(y * 88 + x) * 4 + k] !== p[(44 * 88 + 44) * 4 + k])
+          return true;
+  return false;
 }
 
 // One sequential session. Discard the whole WASM heap on abort or failure.
@@ -63,20 +71,25 @@ let worker;
 export function infer(input, n, signal) {
   return new Promise((resolve, reject) => {
     signal.throwIfAborted();
+    if (worker?.onmessage) throw Error("Decoder busy");
     worker ??= new Worker(new URL("./worker.mjs", import.meta.url), {
       type: "module",
     });
+    const active = worker;
+    let settled = false;
     const abort = () => finish(null, signal.reason);
     const timer = setTimeout(
       () => finish(null, Error("Decoder timed out")),
       120000,
     );
     function finish(value, error) {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
       signal.removeEventListener("abort", abort);
-      worker.onmessage = worker.onerror = worker.onmessageerror = null;
+      active.onmessage = active.onerror = active.onmessageerror = null;
       if (typeof value === "string") return resolve(value);
-      worker.terminate();
+      active.terminate();
       worker = null;
       reject(error ?? Error("Decoder failed"));
     }

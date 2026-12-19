@@ -36,18 +36,29 @@ func edits(a, b []string) int {
 	}
 	return d[len(b)]
 }
+func readableAssets(names ...string) bool {
+	for _, name := range names {
+		f, err := os.Open("web/assets/" + name)
+		if err != nil {
+			return false
+		}
+		info, err := f.Stat()
+		f.Close()
+		if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+			return false
+		}
+	}
+	return true
+}
+
 func handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /", http.FileServer(http.Dir("web")))
 	mux.HandleFunc("GET /api/status", func(w http.ResponseWriter, r *http.Request) {
-		ready := true
-		for _, f := range []string{"blaze.tflite", "tokens.json", "ort.wasm.min.mjs", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm", "lipread_ctc.int8.onnx"} {
-			if _, err := os.Stat("web/assets/" + f); err != nil {
-				ready = false
-			}
-		}
+		motion := readableAssets("vision_bundle.mjs", "face.task", "wasm/vision_wasm_internal.js", "wasm/vision_wasm_internal.wasm", "wasm/vision_wasm_nosimd_internal.js", "wasm/vision_wasm_nosimd_internal.wasm")
+		ready := motion && readableAssets("blaze.tflite", "tokens.json", "ort.wasm.min.mjs", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm", "lipread_ctc.int8.onnx")
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]bool{"research": ready})
+		json.NewEncoder(w).Encode(map[string]bool{"motion": motion, "research": ready})
 	})
 	mux.HandleFunc("POST /api/score", func(w http.ResponseWriter, r *http.Request) {
 		var in struct{ Reference, Hypothesis string }

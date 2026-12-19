@@ -34,8 +34,10 @@ function trial(visual, rms, tracked = 1) {
     frames: 1,
     tracked,
     visual,
-    reason: "No single face tracked",
-    samples: [{ t: 0.02, rms }],
+    truthfulness: "undetermined",
+    blinkEvents: 0,
+    reason: visual === null ? "No single face tracked" : visual ? "" : "Decoder returned no words",
+    samples: [{ t: 0.02, rms, blinks: 0, ...(tracked ? {lid: 1, jaw: 0, iris: 3} : {}) }],
   };
   return { report, status: classify(report) };
 }
@@ -110,16 +112,51 @@ test("worker abort, transfer, reuse, error and recovery", async (t) => {
   const controller = new AbortController();
   const x = new Float32Array(7744);
   const pending = infer(x, 1, controller.signal);
+  const stale = workers[0].onmessage;
+  await assert.rejects(infer(new Float32Array(7744), 1, controller.signal), /busy/);
   assert.equal(x.byteLength, 0);
   controller.abort();
   await assert.rejects(pending, { name: "AbortError" });
   assert.ok(workers[0].closed);
   for (const value of ["", "words", null, "again"]) {
     const p = infer(new Float32Array(7744), 1, new AbortController().signal);
+    stale({ data: "old" });
     workers.at(-1).onmessage({ data: value });
     if (value === null) await assert.rejects(p);
     else assert.equal(await p, value);
   }
   assert.equal(workers.length, 3);
   assert.ok(workers[1].closed);
+});
+
+test("reject contradictory and incomplete exports", () => {
+  const { report } = trial("word", null);
+  for (const patch of [
+    { reason: "Visual inference failed" },
+    { blinkEvents: 1 },
+    { truthfulness: 1 },
+    { samples: [{ t: 0.02, rms: null, blinks: 0 }] },
+    { samples: [{ ...report.samples[0], jaw: null }] },
+  ]) assert.throws(() => classify({ ...report, ...patch }));
+  const failed = { ...report, visual: null, reason: "Visual inference failed" };
+  assert.equal(classify(failed), "failure");
+  assert.ok(!pair({report: failed, status: "failure"},
+    {report: {...failed, samples: [{...failed.samples[0], rms: -21}]}, status: "failure"}));
+});
+
+test("flat central mask abstains even when both detectors track", () => {
+  const data = new Uint8ClampedArray(7744 * 4);
+  data[0] = 180;
+  const ctx = {
+    resetTransform() {}, fillRect() {}, setTransform() {}, drawImage() {},
+    getImageData() { return { data }; },
+  };
+  const input = new Float32Array(7744);
+  assert.equal(crop(ctx, null, [], input, 0), false);
+  data[(44 * 88 + 44) * 4] = 1;
+  assert.equal(crop(ctx, null, [], input, 0), true);
+  const report = { ...trial(null, null).report, reason: "Mouth region has no visible detail" };
+  const status = classify(report);
+  assert.equal(status, "flat-mouth");
+  assert.equal(aggregate([{kind: "speech", report, status}]).abstentions, 1);
 });

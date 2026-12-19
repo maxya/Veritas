@@ -4,11 +4,24 @@ import { join, dirname, sep } from "node:path";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { spawn, execFileSync } from "node:child_process";
-import { audit } from "./audit.mjs";
-import { controls, markers, challenges } from "./media.mjs";
+import { audit, runtime } from "./audit.mjs";
+import { portrait } from "./portrait.mjs";
+import { ff, controls, markers, challenges, variants } from "./media.mjs";
 import { aggregate, classify, pair } from "./metrics.mjs";
 
 process.umask(0o077);
+function resource(file) {
+  if (process.env.VERITAS_CGROUP !== "1") return null;
+  try {
+    return fs.readFileSync("/sys/fs/cgroup/" + file, "utf8").trim();
+  } catch {
+    return null;
+  }
+}
+function cpuMicros() {
+  return Number(resource("cpu.stat")?.match(/^usage_usec (\d+)/m)?.[1]);
+}
+const startTime = performance.now(), startCPU = cpuMicros();
 const root = fs.realpathSync(".");
 function external(path) {
   if (/^[a-z]+:/i.test(path)) throw Error();
@@ -157,7 +170,7 @@ async function fixture(file, kind, source) {
       let timer;
       async function run() {
         if (label !== "warm") {
-          await page.goto(origin);
+          await page.goto(origin + (label === "portrait" ? "/#debug" : ""));
           await page.setInputFiles("#file", file);
           await page.waitForFunction(
             () =>
@@ -194,6 +207,13 @@ async function fixture(file, kind, source) {
         const status = classify(report);
         if (blocked || report.frames !== Math.floor(duration * 25))
           throw Error();
+        if (label === "portrait" && meta.research) {
+          row.cropSheet = await page.evaluate(() => {
+            const sheet = document.querySelector("#crops");
+            return sheet ? [sheet.width, sheet.height] : null;
+          });
+          if (String(row.cropSheet) !== "880," + 88 * Math.ceil(report.frames / 10)) throw Error();
+        }
         return { report, status, duration };
       }
       try {
@@ -268,6 +288,7 @@ try {
   stage = "FFmpeg controls";
   const black = controls(tmp);
   const marker = markers(tmp);
+  Object.assign(marker, variants(tmp, marker));
   meta.blackVideo = black.digest;
   stage = "Go server";
   await start();
@@ -278,10 +299,24 @@ try {
     downloadsPath: tmp,
   });
   meta.browser = browser.version();
+  stage = "browser runtime";
+  meta.runtime = null;
+  try {
+    meta.runtime = await runtime(browser, origin, meta.research, timeout);
+    if (!meta.runtime.wasm || !meta.runtime.webgl2) process.exitCode = 1;
+  } catch {
+    console.error("Browser runtime check failed");
+    process.exitCode = 1;
+  }
   stage = "frame audit";
   try {
-    meta.frameErrors = await audit(browser, origin, marker, timeout);
-    if (meta.frameErrors.some((x) => Math.abs(x) > 1)) process.exitCode = 1;
+    const checks = await audit(browser, origin, marker, timeout);
+    meta.frameErrors = checks.frameErrors;
+    meta.mediaChecks = checks;
+    if ([...checks.frameErrors, ...checks.vfrErrors].some((x) => Math.abs(x) > 1) ||
+        String(checks.mirror) !== "160,96,false,true,false" ||
+        String(checks.rotation) !== "96,160,false,false,true" ||
+        !checks.cancelled || !checks.replaced) process.exitCode = 1;
   } catch {
     meta.frameErrors = null;
     process.exitCode = 1;
@@ -294,6 +329,36 @@ try {
   );
   if (inputs.length && !meta.research) process.exitCode = 1;
   if (!meta.negative) process.exitCode = 1;
+  if (meta.research) {
+    stage = "generated portrait";
+    const dir = fs.mkdtempSync(join(tmp, "portrait-"));
+    const png = join(dir, "drawing.png"), video = join(dir, "drawing.webm");
+    const drawing = await browser.newPage();
+    try {
+      fs.writeFileSync(png, await drawing.evaluate(portrait), "base64");
+    } finally {
+      await drawing.close();
+    }
+    ff("-loop", "1", "-i", png, "-t", "1", "-pix_fmt", "yuv420p", "-c:v", "libvpx-vp9", video);
+    const media = controls(dir, video);
+    const still = await fixture(media.silent, "portrait");
+    const tone = await fixture(media.tone, "portrait-tone");
+    meta.portrait = {
+      digest: media.digest,
+      cropSheet: still.cropSheet ?? null,
+      emptyBoth: still.status === "empty" && tone.status === "empty",
+      audioChanged: still.report?.samples.every(s => s.rms === null) &&
+        tone.report?.samples.some(s => s.rms > -90 && s.rms !== null),
+    };
+    if (!meta.portrait.emptyBoth || !meta.portrait.audioChanged) process.exitCode = 1;
+    for (const {kind, path} of challenges(dir, media.silent, media.silent)) {
+      // A cut between identical drawings has no speaker change.
+      if (kind === "speaker-cut") continue;
+      const row = await fixture(path, "portrait-" + kind);
+      if (row.status !== "lost-face" && !(kind === "occlusion" && row.status === "flat-mouth"))
+        process.exitCode = 1;
+    }
+  }
   let firstSpeaker;
   for (const input of inputs) {
     stage = "speech";
@@ -319,7 +384,7 @@ try {
           second,
         )) {
           const row = await fixture(path, kind, input);
-          if (row.status !== "lost-face") process.exitCode = 1;
+          if (!["lost-face", "flat-mouth"].includes(row.status)) process.exitCode = 1;
         }
         if (input.speaker)
           firstSpeaker ??= { speaker: input.speaker, path: media.silent };
@@ -361,6 +426,13 @@ try {
     if (group.length) byCondition[key] = aggregate(group);
   }
   meta.byCondition = byCondition;
+  const cpu = (cpuMicros() - startCPU) / ((performance.now() - startTime) * 10);
+  meta.resources = {
+    peakBytes: Number(resource("memory.peak")) || null,
+    cpuPercentOneCore: Number.isFinite(cpu) ? cpu : null,
+    memoryLimit: resource("memory.max"),
+    cpuLimit: resource("cpu.max"),
+  };
   const summary = { ...meta, failed: !!process.exitCode, ...aggregate(rows) };
   fs.writeFileSync(
     join(out, "aggregate.md"),

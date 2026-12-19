@@ -25,7 +25,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8787/api/status"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8787/api/status | grep -q '\"motion\":true'"]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -43,6 +43,7 @@ services:
     shm_size: 1gb
     environment:
       CHALLENGES: ${CHALLENGES:-0}
+      VERITAS_CGROUP: "1"
       TRIAL_MS: ${TRIAL_MS:-180000}
     volumes:
       - models:/app/web/assets:ro

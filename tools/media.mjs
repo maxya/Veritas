@@ -141,3 +141,20 @@ export function challenges(dir, first, second) {
   }
   return fixtures;
 }
+
+// A bright patch starts in the upper left. Mirror it or rotate the display
+// matrix without baking the rotation into the encoded MP4 pixels.
+export function variants(dir, marker) {
+  const vfr = join(dir, "vfr.webm");
+  ff("-i", marker.path, "-vf", "select='not(eq(mod(n,3),1))'",
+    "-fps_mode", "vfr", "-c:v", "libvpx-vp9", "-lossless", "1", "-g", "50", vfr);
+  const base = join(dir, "base.mp4"), rotated = join(dir, "rotated.mp4"),
+    mirrored = join(dir, "mirrored.webm");
+  const source = ["-f", "lavfi", "-i", "color=black:s=160x96:r=25:d=0.52,drawbox=x=0:y=0:w=40:h=40:color=white:t=fill"];
+  ff(...source, "-c:v", "libx264", base);
+  if (Number(ff("-version").toString().match(/libavformat\s+(\d+)/)[1]) >= 60)
+    ff("-display_rotation", "90", "-i", base, "-c", "copy", rotated);
+  else ff("-i", base, "-c", "copy", "-metadata:s:v", "rotate=90", rotated);
+  ff(...source, "-vf", "hflip", "-c:v", "libvpx-vp9", mirrored);
+  return { vfr, rotated, mirrored };
+}

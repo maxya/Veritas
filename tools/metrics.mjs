@@ -4,23 +4,38 @@ export function classify(r) {
     r.fps !== 25 ||
     !Number.isInteger(r.frames) ||
     r.frames < 1 ||
+    r.frames > 300 ||
+    !Array.isArray(r.samples) ||
+    r.truthfulness !== "undetermined" ||
+    typeof r.reason !== "string" ||
+    !Number.isInteger(r.blinkEvents) ||
+    r.blinkEvents < 0 ||
+    r.samples.at(-1)?.blinks !== r.blinkEvents ||
     r.samples.length !== r.frames ||
     !Number.isInteger(r.tracked) ||
     r.tracked < 0 ||
     r.tracked > r.frames ||
+    r.samples.filter((s) => Number.isFinite(s.lid)).length !== r.tracked ||
     r.samples.some(
-      ({ t, rms }, i) =>
+      ({ t, rms, blinks, lid, jaw, iris }, i) =>
+        !Number.isInteger(blinks) ||
+        ![0, 1].includes(blinks - (r.samples[i - 1]?.blinks ?? 0)) ||
+        !([lid, jaw, iris].every(Number.isFinite) ||
+          [lid, jaw, iris].every((v) => v == null)) ||
         !Number.isFinite(t) ||
         t !== (i + 0.5) / 25 ||
         (rms !== null && !Number.isFinite(rms)),
     )
   )
     throw Error("Invalid export");
-  if (typeof r.visual === "string" && r.tracked === r.frames)
+  if (typeof r.visual === "string" && r.tracked === r.frames &&
+      r.reason === (r.visual ? "" : "Decoder returned no words"))
     return r.visual.trim() ? "success" : "empty";
   if (r.visual !== null) throw Error("Invalid prediction");
   if (r.reason === "Speech model absent") return "missing-model";
-  if (/^No single face|^Face lost/.test(r.reason)) return "lost-face";
+  if (r.reason === "Mouth region has no visible detail") return "flat-mouth";
+  if ((r.reason === "No single face tracked" && !r.tracked) ||
+      r.reason.startsWith("Face lost or multiple faces.")) return "lost-face";
   if (r.reason === "Visual inference timed out") return "timeout";
   return "failure";
 }
@@ -41,7 +56,7 @@ export function pair(a, b, negative = false) {
     return false;
   return negative
     ? a.status === "lost-face" && x.tracked === 0 && x.visual === null
-    : a.status === "success" && x.tracked === x.frames;
+    : a.status === "success" && x.tracked === x.frames && !!x.visual?.trim();
 }
 
 function rate(n, d) {
@@ -78,7 +93,8 @@ export function aggregate(rows) {
     decoded: decoded.length,
     nonemptyCoverage: rate(count("success"), speech.length),
     empty: count("empty"),
-    abstentions: count("lost-face") + count("missing-model"),
+    abstentions: count("lost-face") + count("missing-model") + count("flat-mouth"),
+    flatMouth: count("flat-mouth"),
     missingModel: count("missing-model"),
     failures: count("failure"),
     timeouts: count("timeout"),

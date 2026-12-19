@@ -26,8 +26,11 @@ echo install >> calls
 mkdir -p web/assets/wasm
 cd web/assets
 echo original > face.task
-touch wasm/a vision_bundle.mjs
+touch vision_bundle.mjs
+for name in vision_wasm_internal vision_wasm_nosimd_internal; do touch "wasm/$name.js" "wasm/$name.wasm"; done
+chmod 640 vision_bundle.mjs wasm/*
 if [ "${1:-}" = --research ]; then
+  echo valid > tokens.json
   touch blaze.tflite tokens.json lipread_ctc.int8.onnx ort.wasm.min.mjs \
     ort-wasm-simd-threaded.mjs ort-wasm-simd-threaded.wasm
 fi
@@ -43,4 +46,10 @@ VERITAS_RESEARCH=1 sh container-setup.sh
 VERITAS_RESEARCH=1 sh container-setup.sh
 sh container-setup.sh
 test "$(wc -l < calls)" -eq 3
+chmod 640 web/assets/vision_bundle.mjs
+sh container-setup.sh
+test "$(find web/assets -type f -perm 0640 | wc -l)" -eq 0
+echo corrupt > web/assets/tokens.json
+sh container-setup.sh
+test "$(wc -l < calls)" -eq 4
 echo "Compose policy and simulated asset cache checks passed"

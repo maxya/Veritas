@@ -1,5 +1,5 @@
 // Only generated markers are read here. No personal pixels leave the page.
-export async function audit(browser, origin, { path, reference }, timeout) {
+export async function audit(browser, origin, { path, reference, vfr, mirrored, rotated }, timeout) {
   const ctx = await browser.newContext({ serviceWorkers: "block" });
   let blocked = false;
   try {
@@ -16,7 +16,7 @@ export async function audit(browser, origin, { path, reference }, timeout) {
     await page.waitForFunction(
       () => document.querySelector("video").readyState >= 2,
     );
-    const errors = await page.evaluate(async (values) => {
+    const measure = (variable) => page.evaluate(async ({values, variable}) => {
       const video = document.querySelector("video");
       const ctx = document
         .createElement("canvas")
@@ -38,12 +38,103 @@ export async function audit(browser, origin, { path, reference }, timeout) {
             Math.abs(v - pixel) < Math.abs(values[best] - pixel) ? j : best,
           0,
         );
-        errors.push(nearest - i);
+        errors.push(nearest - (variable && i % 3 === 1 ? i - 1 : i));
       }
       return errors;
-    }, reference);
+    }, {values: reference, variable});
+    const frameErrors = await measure(false);
+    async function open(file) {
+      await page.setInputFiles("#file", file);
+      await page.waitForFunction(() => !document.querySelector("#run").disabled &&
+        document.querySelector("video").readyState >= 2);
+    }
+    await open(vfr);
+    const vfrErrors = await measure(true);
+    async function orientation(file) {
+      await open(file);
+      return page.evaluate(() => {
+        const v = document.querySelector("video");
+        const c = document.createElement("canvas");
+        c.width = v.videoWidth;
+        c.height = v.videoHeight;
+        const g = c.getContext("2d", {willReadFrequently: true});
+        g.drawImage(v, 0, 0);
+        const bright = (x, y) => g.getImageData(x, y, 1, 1).data[0] > 230;
+        return [c.width, c.height, bright(20, 20), bright(c.width - 20, 20),
+          bright(20, c.height - 20)];
+      });
+    }
+    const mirror = await orientation(mirrored);
+    const rotation = await orientation(rotated);
+    // Exercise the real DOM handlers before a seek can complete.
+    const cancelled = await page.evaluate(() => {
+      document.querySelector("#run").click();
+      document.querySelector("#cancel").click();
+      return document.querySelector("#save").disabled &&
+        document.querySelector("#status").textContent === "Analysis cancelled";
+    });
+    await page.evaluate(() => document.querySelector("#run").click());
+    await open(path);
+    const replaced = await page.evaluate(() =>
+      document.querySelector("#save").disabled &&
+      document.querySelector("#coverage").textContent === "—" &&
+      document.querySelector("progress").value === 0);
+
     if (blocked) throw Error();
-    return errors;
+    return { frameErrors, vfrErrors, mirror, rotation, cancelled, replaced };
+  } finally {
+    await ctx.close();
+  }
+}
+
+// Exercise the actual worker without bypassing face rejection in the app.
+// Constant input is a runtime probe only. Never retain or score its text.
+export async function runtime(browser, origin, research, timeout) {
+  const ctx = await browser.newContext({ serviceWorkers: "block" });
+  let blocked = false;
+  try {
+    await ctx.route("**/*", (route) => {
+      if (new URL(route.request().url()).origin === origin)
+        return route.continue();
+      blocked = true;
+      return route.abort();
+    });
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(timeout);
+    await page.goto(origin);
+    const result = await page.evaluate(async (research) => {
+      const gl = document.createElement("canvas").getContext("webgl2");
+      const ext = gl?.getExtension("WEBGL_debug_renderer_info");
+      const info = {
+        wasm: typeof WebAssembly === "object",
+        webgl2: !!gl,
+        renderer: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null,
+        synthetic: null,
+      };
+      if (!research) return info;
+      const { infer } = await import("/speech.mjs");
+      const n = 50;
+      const input = () => new Float32Array(n * 88 * 88).fill(-0.421 / 0.165);
+      const controller = new AbortController();
+      const cancelled = infer(input(), n, controller.signal);
+      controller.abort();
+      if (!(await cancelled.then(() => false, e => e.name === "AbortError")))
+        throw Error("Abort failed");
+      const seconds = [];
+      let first;
+      for (let i = 0; i < 6; i++) {
+        const x = input();
+        const start = performance.now();
+        const text = await infer(x, n, new AbortController().signal);
+        seconds.push((performance.now() - start) / 1000);
+        if (i === 0) first = text;
+        if (x.byteLength || text !== first) throw Error("Unstable worker");
+      }
+      info.synthetic = { frames: n, seconds, empty: !first.trim(), abortRecovered: true };
+      return info;
+    }, research);
+    if (blocked) throw Error();
+    return result;
   } finally {
     await ctx.close();
   }
