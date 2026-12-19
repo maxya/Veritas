@@ -1,6 +1,7 @@
 {
   "name": "veritas-local",
   "private": true,
+  "license": "MIT",
   "devDependencies": {
     "playwright": "1.62.1"
   }

@@ -1,6 +1,6 @@
 # Local Codex instructions
 
-Read README.md, NOTICE.md, ROADMAP.md and IMPLEMENTATION.md. Start with milestone 0.2. Run the baseline and implement the benchmark harness in this checkout. Leave a concrete test report. Do not stop at planning.
+Read README.md and THIRD_PARTY.md. Consult ROADMAP.md and IMPLEMENTATION.md if present locally. Start with milestone 0.2. Run the baseline and implement the benchmark harness in this checkout. Leave a concrete test report. Do not stop at planning.
 
 - Retain Go and browser inference as the default. No required Python, paid API, Docker, GPU, hosted service or Node build.
 - Keep user footage, face crops, transcripts, model binaries, credentials and raw reports out of Git. Store private test data outside web/ and outside the repository. Never send it to an external endpoint.

@@ -16,7 +16,7 @@ curl -fsS http://127.0.0.1:8787/api/status
 
 Open http://127.0.0.1:8787 in Chromium. Use this exact address for the host and origin checks. The app image serves the frontend, worker and Go API on one origin. Interactive inference runs in the visiting browser so selected media stays there. The automated benchmark runs its own Chromium, FFmpeg, frontend and Go server entirely inside Docker. Neither mode requires a host Go, Node or FFmpeg installation.
 
-The one-shot assets service downloads and verifies motion assets on first start. For eligible research use after reviewing NOTICE.md and model terms, run the following and reload the page. Expect research to change from false to true.
+The one-shot assets service downloads and verifies motion assets on first start. For eligible research use after reviewing [third-party notices](THIRD_PARTY.md) and model terms, run the following and reload the page. Expect research to change from false to true.
 
 ~~~sh
 VERITAS_RESEARCH=1 docker compose up --build -d
@@ -48,7 +48,7 @@ sh setup.sh
 go run .
 ~~~
 
-Visit http://127.0.0.1:8787 explicitly. The default install enables motion analysis. To include the English lip reader, review NOTICE.md and the linked research-only model terms. For eligible use, run the following instead of the basic installer, then start the server or reload the page.
+Visit http://127.0.0.1:8787 explicitly. The default install enables motion analysis. To include the English lip reader, review [third-party notices](THIRD_PARTY.md) and the linked research-only model terms. For eligible use, run the following instead of the basic installer, then start the server or reload the page.
 
 ~~~sh
 sh setup.sh --research
@@ -82,13 +82,17 @@ go vet ./...
 node --test speech.test.mjs
 ~~~
 
-Node 20+ is only for the optional JavaScript tests. See [ROADMAP.md](ROADMAP.md) and [IMPLEMENTATION.md](IMPLEMENTATION.md) for the next milestones and test protocol. The source license is Apache-2.0. Separate model terms apply.
+Node 20+ is only for the optional JavaScript tests. See the benchmark protocol below for validation steps.
+
+## License
+
+Original Veritas code is [MIT licensed](LICENSE). The adapted alignment code retains its Apache-2.0 notices. The optional lip-reading model is restricted to noncommercial research. See [third-party notices](THIRD_PARTY.md) before installing or redistributing assets.
 
 ## 0.2 local benchmark
 
 See [the validation report](VALIDATION.md) for measured results and outstanding checks. The app still runs with Go and a browser alone. Cancel or open another file to interrupt analysis. Open the app at `http://127.0.0.1:8787/#debug` before analyzing to see an in-memory sheet of aligned mouths in research mode. Switching files or reanalyzing clears it. The sheet is excluded from exports.
 
-For native benchmarking add Node 20+, FFmpeg with libvpx and libopus, and the locked Playwright development dependency. From the project root, prepare once with `npm ci`, `npx playwright install chromium` and `sh setup.sh`. Set CHROMIUM to an existing compatible executable to skip the browser download. Eligible research users should review NOTICE.md and run `sh setup.sh --research` **even after a 0.1 install** to extract the module worker runtime. Installation needs network access. Trials use loopback only.
+For native benchmarking add Node 20+, FFmpeg with libvpx and libopus, and the locked Playwright development dependency. From the project root, prepare once with `npm ci`, `npx playwright install chromium` and `sh setup.sh`. Set CHROMIUM to an existing compatible executable to skip the browser download. Eligible research users should review [third-party notices](THIRD_PARTY.md) and run `sh setup.sh --research` **even after a 0.1 install** to extract the module worker runtime. Installation needs network access. Trials use loopback only.
 
 Run generated controls with one command.
 

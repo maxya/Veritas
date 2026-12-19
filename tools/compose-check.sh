@@ -26,15 +26,24 @@ echo install >> calls
 mkdir -p web/assets/wasm
 cd web/assets
 echo original > face.task
-touch wasm/a vision_bundle.mjs
+touch wasm/a.js wasm/a.wasm vision_bundle.mjs
+chmod 0640 wasm/a.js wasm/a.wasm vision_bundle.mjs
 if [ "${1:-}" = --research ]; then
   touch blaze.tflite tokens.json lipread_ctc.int8.onnx ort.wasm.min.mjs \
     ort-wasm-simd-threaded.mjs ort-wasm-simd-threaded.wasm
 fi
 STUB
+assert_public_read() {
+  for f in web/assets/vision_bundle.mjs web/assets/wasm/a.js web/assets/wasm/a.wasm; do
+    test -n "$(find "$f" -perm -004 -print)"
+  done
+}
 export VERITAS_RESEARCH=0
 sh container-setup.sh
+assert_public_read
+chmod 0640 web/assets/vision_bundle.mjs web/assets/wasm/*
 sh container-setup.sh
+assert_public_read
 test "$(wc -l < calls)" -eq 1
 echo broken > web/assets/face.task
 sh container-setup.sh

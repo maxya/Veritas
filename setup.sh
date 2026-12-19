@@ -24,7 +24,7 @@ tar xzf "$tmp/v" --strip-components=1 package/vision_bundle.mjs package/wasm
 mp=https://storage.googleapis.com/mediapipe-models
 fetch face.task 64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff "$mp/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
 if [ "${1:-}" = --research ]; then
- echo "Installing noncommercial research model. See NOTICE.md."
+ echo "Installing noncommercial research model. See THIRD_PARTY.md."
  fetch blaze.tflite b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f "$mp/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite"
  fetch "$tmp/o" 0b8707d7efab9a2bea63564d66cad79e897cfd0bd627e5ae000488ffc1c45c7d https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.23.2.tgz
  tar xzf "$tmp/o" --strip-components=2 package/dist/ort.wasm.min.js package/dist/ort.wasm.min.mjs package/dist/ort-wasm-simd-threaded.mjs package/dist/ort-wasm-simd-threaded.wasm

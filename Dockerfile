@@ -12,6 +12,8 @@ COPY setup.sh container-setup.sh ./
 ENTRYPOINT ["sh", "container-setup.sh"]
 
 FROM scratch AS bundle
+COPY LICENSE THIRD_PARTY.md /app/
+COPY LICENSES/Apache-2.0.txt /app/LICENSES/
 COPY --from=build /veritas /usr/local/bin/veritas
 COPY --from=build /src/web/ /app/web/
 
