@@ -48,3 +48,33 @@ node --test speech.test.mjs
 ~~~
 
 Node 20+ is only for the optional JavaScript tests. See [ROADMAP.md](ROADMAP.md) and [IMPLEMENTATION.md](IMPLEMENTATION.md) for the next milestones and test protocol. The source license is Apache-2.0. Separate model terms apply.
+
+## 0.2 local benchmark
+
+See [the validation report](VALIDATION.md) for measured results and outstanding checks. The app still runs with Go and a browser alone. Cancel or open another file to interrupt analysis. Open the app at `http://127.0.0.1:8787/#debug` before analyzing to see an in-memory sheet of aligned mouths in research mode. Switching files or reanalyzing clears it. The sheet is excluded from exports.
+
+For benchmarking add Node 20+, FFmpeg with libvpx and libopus, and the locked Playwright development dependency. From the project root, prepare once with `npm ci`, `npx playwright install chromium` and `sh setup.sh`. Set CHROMIUM to an existing compatible executable to skip the browser download. Eligible research users should review NOTICE.md and run `sh setup.sh --research` **even after a 0.1 install** to extract the module worker runtime. Installation needs network access. Trials use loopback only.
+
+Run generated controls with one command.
+
+~~~sh
+node tools/bench.mjs
+~~~
+
+For speech, supply a private JSONL file outside the repository. Each line needs a unique opaque id, a relative local MP4, MOV or WebM path and a verified nonempty reference. Use anonymous speaker codes. Keep clip names opaque. Example format with placeholder text follows.
+
+~~~json
+{"id":"c001","video":"c001.webm","reference":"replace with verified words","speaker":"s01","condition":"frontal"}
+~~~
+
+~~~sh
+CHALLENGES=1 node tools/bench.mjs /absolute/private/pilot.jsonl
+~~~
+
+The harness builds its own Go binary and binds an ephemeral loopback port. It prints a unique private temporary directory containing trials.jsonl and aggregate.md. Retain those files privately before OS cleanup. Never commit either file. TRIAL_MS defaults to 180000. SIGINT requests cleanup after the current bounded subprocess. A nonzero exit indicates setup, execution, scoring or invariant failures. Check completed, failed and interruptedAt before using the counts.
+
+Each original gets a fresh browser context, a warm repeat on successful export, and separate 25 Hz silent and tone trials. Only originals enter WER. A positive agreement requires two fully tracked, identical nonempty hypotheses and an audio change. An empty pair cannot establish independence. The optional CHALLENGES flag adds cutaways and occlusions, plus simultaneous and sequential composites when distinct speaker codes are supplied. A failure to abstain fails that check. Review the generated test design before interpreting results, since a fixed lower-half mask may miss a mouth.
+
+Use 20–30 consented unseen originals and freeze hand transcripts before viewing predictions. Split speakers from tuning data. Aggregate condition buckets are frontal, low-light, angled, compressed, obscured and other. Track names and numbers separately in private review. Review failures before applying the roadmap's controlled-pilot target. Do not infer intent or truthfulness.
+
+Additional checks are `node --test tools/*.test.mjs` (requires FFmpeg) and `node tools/micro.mjs` (synthetic JavaScript arithmetic only).

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Veritas / Clip lab</title>
+  <link rel="stylesheet" href="style.css" />
+  <header>
+    <b><i>◈</i> VERITAS</b><span>01 &nbsp; / &nbsp; CLIP LAB</span
+    ><small>● &nbsp; LOCAL ONLY</small>
+  </header>
+  <main>
+    <div class="toolbar">
+      <div>
+        <h1>Speech & motion</h1>
+        <p id="status" role="status">
+          Choose a short, front-facing clip of one consenting speaker.
+        </p>
+      </div>
+      <label class="button"
+        >＋ Open clip<input
+          hidden
+          type="file"
+          id="file"
+          accept="video/*" /></label
+      ><button id="run" disabled>Analyze</button><button id="cancel" disabled>Cancel</button>
+    </div>
+    <progress value="0" max="1"></progress>
+    <div class="grid">
+      <section>
+        <div class="panel">
+          <div class="row">
+            01 &nbsp; SOURCE <strong id="time">0.00 s</strong>
+          </div>
+          <div class="stage">
+            <video controls playsinline preload="auto"></video
+            ><canvas id="overlay"></canvas>
+            <div id="empty">
+              <i>⌖</i>
+              <h2>No clip loaded</h2>
+              0.5–12 seconds · 100 MiB max · English
+            </div>
+          </div>
+          <div class="eyes">
+            <div><canvas id="left"></canvas>SCREEN LEFT</div>
+            <div><canvas id="right"></canvas>SCREEN RIGHT</div>
+            <div><canvas id="mouth"></canvas>MOUTH</div>
+          </div>
+        </div>
+      </section>
+      <section>
+        <div class="panel">
+          <div class="row">
+            02 &nbsp; VISUAL SPEECH <strong>VIDEO ONLY</strong>
+          </div>
+          <h2 id="text">Awaiting analysis</h2>
+          <p id="model">Checking local models…</p>
+          <details>
+            <summary>Compare with known words</summary>
+            <textarea
+              placeholder="Paste a verified transcript after analysis"
+              aria-label="Reference transcript"
+            ></textarea
+            ><button id="score" disabled>Score transcript</button>
+            <output></output>
+          </details>
+        </div>
+        <div class="panel">
+          <div class="row">
+            03 &nbsp; SIGNALS <strong id="coverage">—</strong>
+          </div>
+          <div class="stats">
+            <div>BLINKS<b id="blinks">—</b></div>
+            <div>IRIS SPAN<b id="iris">—</b></div>
+            <div>JAW OPEN<b id="jaw">—</b></div>
+          </div>
+          <div class="row">
+            LID OPENNESS · PROXY <strong id="lid">—</strong>
+          </div>
+          <canvas class="plot" id="lids"></canvas>
+          <div class="row">JAW OPEN · MODEL SCORE</div>
+          <canvas class="plot" id="jaws"></canvas>
+          <div class="row">AUDIO · RMS <strong id="level">—</strong></div>
+          <canvas class="plot" id="audio"></canvas>
+        </div>
+      </section>
+    </div>
+    <footer>
+      <p>
+        Signals describe movement, not truthfulness. Visual captions can be
+        wrong. Click a trace to seek.
+      </p>
+      <button id="save" disabled>Export JSON ↓</button>
+    </footer>
+  </main>
+  <script type="module" src="app.mjs"></script>
+</html>
