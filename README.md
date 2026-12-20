@@ -4,9 +4,9 @@ Explore what a silent video can tell you, then measure where the transcription f
 
 [Start locally](#run-with-docker-compose) · [Follow the illustrated walkthrough](docs/guide.md) · [Check a prediction](docs/guide.md#4-check-a-prediction)
 
-![Veritas dashboard showing video playback, tracked eyes and mouth, a blink and synchronized signal traces](docs/images/dashboard.png)
+![Veritas analyzing Admiral McRaven’s address with eye and mouth tracking, a visual speech hypothesis and synchronized traces](docs/images/dashboard.png)
 
-*Chromium analyzing a two-second animated drawing. All 50 samples tracked, with one blink and no decoded words. [See the steps and examples](docs/guide.md).*
+*From [Admiral William H. McRaven’s 2014 UT Austin commencement address](https://www.youtube.com/watch?v=yaQZFhrW0fU&t=1108s). Veritas tracked all 86 samples but missed two of six words. The text on screen is the model’s hypothesis. [See the comparison](docs/guide.md#4-check-a-prediction).*
 
 This is an experimental clip reviewer. It cannot determine truthfulness, intent or emotional state. Treat every predicted word as unverified.
 

@@ -2,7 +2,7 @@
 
 [Start Veritas with Docker Compose](../README.md#run-with-docker-compose) and open [the local dashboard](http://127.0.0.1:8787) in Chromium. You can follow steps 1–3 and export measurements with a motion-only install. Word prediction and scoring require the optional research model.
 
-These are real browser captures of a generated drawing with a moving mouth, one blink and a pulsing tone. The example has no spoken words.
+This walkthrough uses [Admiral William H. McRaven’s 2014 UT Austin commencement address](https://www.youtube.com/watch?v=yaQZFhrW0fU&t=1108s). The screenshots show local Chromium runs on two excerpts. The main example starts at **18:28.16** and uses a 640 × 480 crop of the 1280 × 720 video. The original video is not bundled.
 
 ![Before loading a file, Open clip is enabled and the source and signal panels are empty](images/start.png)
 
@@ -12,37 +12,32 @@ Record yourself facing the camera for 2–5 seconds in even light. Use a single 
 
 Click **Open clip** and select a local WebM or a browser-supported MP4. The limits are 0.5–12 seconds and 100 MiB. Wait for **Ready** and check that the dimensions and duration match the clip.
 
-![A 680 by 512 clip is ready and Analyze is enabled](images/ready.png)
+![A 640 by 480 clip is ready and Analyze is enabled](images/ready.png)
 
 ## 2. Analyze and replay
 
 Select **Analyze** and keep the tab active. Veritas samples 25 times per second. Research mode makes another pass to align the mouth before decoding. **Cancel** clears the current analysis. Opening another clip also clears the old result, so export anything you need first.
 
-![Analysis at 1.11 seconds with a dip in lid openness, one blink and a changing audio level](images/dashboard.png)
+![McRaven at 1.62 seconds with all 86 samples tracked and a peak in the jaw trace](images/dashboard.png)
 
-Click the dip near the first quarter of **Lid openness** to inspect the blink. Click farther along the graph to see the eyes reopen. The white cursor marks the current time across all three plots. Screen left and right refer to your view of the video.
+Click the peak near the middle of **Jaw open**. At **1.62 s** the jaw score reads **40%**. The white cursor marks the same instant in all three plots. Click near **2.94 s** and watch the mouth tile change.
 
-| In this example | What to look for |
+![The source panel at 2.94 seconds with the eyes and mouth magnified](images/edit.png)
+
+| Readout at 1.62 s | How to read it |
 | --- | --- |
-| 50 / 50 frames | One face was tracked at every sample. This says nothing about word accuracy. |
-| 1 blink | A close and reopen crossed the detector thresholds. |
-| Iris span 28.0 px | An apparent width in source pixels. Camera distance changes it. |
-| Gold audio trace | First-channel sound level in dBFS. A clip without decodable audio shows a dash. |
-| Decoder returned no words | The decoder ran and returned an empty string. A tone alone has no visible words. |
+| 86 / 86 frames | Veritas tracked one face throughout. The prediction can still contain errors. |
+| 0 blinks | No complete close-and-reopen event has crossed the detector thresholds yet. |
+| Iris span 10.4 px | Apparent width in the cropped video. Framing and distance matter. |
+| Gold audio trace at −30.6 dBFS | First-channel audio level. A dash means no measurement was available. |
 
 ## 3. Handle a gap
 
-Here a cutaway obscures the drawing for five samples. The traces have a gap and Veritas withholds a prediction. Trim to an uninterrupted shot and analyze again. Split at speaker changes even if the counter shows full tracking.
+Try the wider shot starting at **18:26**. McRaven looks down, and his cap obscures part of his face. Veritas tracks only **16 of 80** samples and withholds a prediction. The gaps in the green traces show where measurements are missing.
 
-![Only 45 of 50 samples tracked and visual speech is unavailable after a cutaway](images/cutaway.png)
+![The wider shot with partial tracking and a request to trim to a clear segment](images/cutaway.png)
 
-### When the face stays visible across a cut
-
-In research mode a sudden change can stop decoding even with **50 / 50 frames** tracked. Check the suggested time in the source. If the picture switches speakers, split the file in a video editor and run each part separately. The JSON field `cutSeconds` gives the estimated time.
-
-Here the same drawing gets a strong shadow on one side at 1.00 s. That also triggers the warning. Review the video yourself before deciding whether anyone changed. Gradual transitions and cuts close to either end may go undetected.
-
-![Veritas warns of a possible shot change at one second with all 50 frames tracked](images/edit.png)
+Trim to an uninterrupted shot with a clearly visible mouth and both eyes. If Veritas flags a possible shot change, review the suggested time and split the file at the edit. Strong lighting changes can also trigger a warning. Gradual speaker changes can go undetected.
 
 ## 4. Check a prediction
 
@@ -50,11 +45,11 @@ Treat the text as a hypothesis. Expand **Compare with known words**, enter the v
 
 ![The comparison panel with an empty reference field and Score transcript button](images/compare.png)
 
-For example, if the reference is “meet at the station” and the prediction is “meet at the school”, one substitution in four words gives **25% word error rate**. Lower is better. Extra words count too, so the rate can exceed 100%.
+Compare the text with the [original audio at 18:28](https://www.youtube.com/watch?v=yaQZFhrW0fU&t=1108s). Veritas substituted “read” for “ring” and “be” for “bell”. The scorer counts two edits across six words and rounds the word error rate to **33%**.
 
-The screenshot below demonstrates the empty-output case with two deliberately entered example words. Both count as deletions. This illustrates the scorer only. A real evaluation requires a verified reference.
+![The model’s hypothesis and the reference from the recording, scored at two errors in six words](images/score.png)
 
-![An empty decode compared with two example words gives two deletions and 100 percent WER](images/score.png)
+The crop ends during the last word, just before tracking drops. Use complete utterances for accuracy tests. This example illustrates a single prediction and its errors. Lower WER is better, and extra words can push WER above 100%.
 
 ## 5. Save the review
 
@@ -64,9 +59,14 @@ In JSON, `visual: ""` means the model returned no words. `visual: null` means th
 
 ## Recreate the screenshots
 
-With the research assets and benchmark image installed, run this from the checkout root. It uses the isolated benchmark browser and regenerates the documentation PNGs from scratch.
+Use the same 720p WebM and a local text file containing the six reference words verified against the recording. Set the paths below to your own files. With research assets and the benchmark image installed, run from the checkout root. The command mounts the inputs read-only, extracts short clips inside the network-isolated container and saves PNGs in a fresh temporary directory.
 
 ~~~sh
-mkdir -p docs/images
-docker compose run --rm --no-deps -T -v "$PWD/docs/images:/output" --entrypoint node bench --input-type=module < tools/screenshots.mjs
+VIDEO=/absolute/path/to/source.webm
+REFERENCE=/absolute/path/to/reference.txt
+OUT=$(mktemp -d /tmp/veritas-screens-XXXXXXXX)
+docker compose run --rm --no-deps -T \
+  -v "$VIDEO:/source.webm:ro" -v "$REFERENCE:/reference.txt:ro" \
+  -v "$OUT:/output" --entrypoint node bench --input-type=module < tools/screenshots.mjs
+echo "$OUT"
 ~~~
