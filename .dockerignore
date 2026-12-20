@@ -25,3 +25,4 @@ tools/**
 !tools/media.test.mjs
 !tools/ui.test.mjs
 !tools/portrait.mjs
+!web/continuity.mjs

@@ -1,4 +1,5 @@
-import { transform, crop, infer } from "./speech.mjs";
+import { shotMonitor } from "./continuity.mjs";
+import { transform, crop, infer, releaseDecoder } from "./speech.mjs";
 const $ = (q) => document.querySelector(q),
   v = $("video"),
   msg = (s) => ($("#status").textContent = s),
@@ -79,6 +80,7 @@ $("#file").onchange = async (e) => {
   if (!f) return;
   v.pause();
   clear();
+  releaseDecoder();
   const id = generation;
   v.onerror = v.onloadedmetadata = null;
   $("#run").disabled = true;
@@ -174,6 +176,8 @@ $("#run").onclick = async () => {
   try {
     const sound = await levels(n);
     signal.throwIfAborted();
+    const monitor = shotMonitor();
+    let cut = null;
     let closed = false,
       count = 0;
     for (let i = 0; i < n; i++) {
@@ -181,6 +185,7 @@ $("#run").onclick = async () => {
       await seek(t, signal);
       signal.throwIfAborted();
       const f = sample(t, sound[i]);
+      if (research && cut === null && monitor(v, f.groups)) cut = (i - 2) / fps;
       if (f.lid == null) closed = false;
       else if (f.lid < 0.35) closed = true;
       else if (closed && f.lid > 0.65) {
@@ -208,7 +213,10 @@ $("#run").onclick = async () => {
     else if (research) {
       if (frames.some((f) => !f.keys))
         result.reason = "Face lost or multiple faces. Trim to a clear segment.";
-      else {
+      else if (cut !== null) {
+        result.cutSeconds = cut;
+        result.reason = "Possible shot change at " + cut.toFixed(2) + " s. Split the clip and retry.";
+      } else {
         const ctx = Object.assign(document.createElement("canvas"), {
           width: 88,
           height: 88,
@@ -365,8 +373,18 @@ document.querySelectorAll(".plot").forEach(
         v.currentTime = (v.duration * e.offsetX) / el.clientWidth;
     }),
 );
+let scoreRevision = 0;
+function invalidateScore() {
+  scoreRevision++;
+  if (result) delete result.score;
+  $("output").textContent = "";
+}
+$("textarea").oninput = invalidateScore;
 $("#score").onclick = async () => {
+  invalidateScore();
+  const revision = scoreRevision;
   const current = result;
+  const valid = () => revision === scoreRevision && current === result;
   const { signal } = job;
   try {
     const r = await fetch("/api/score", {
@@ -380,16 +398,16 @@ $("#score").onclick = async () => {
     });
     if (!r.ok) {
       const error = await r.text();
-      if (current === result) $("output").textContent = error;
+      if (valid()) $("output").textContent = error;
       return;
     }
     const s = await r.json();
-    if (current !== result) return;
+    if (!valid()) return;
     result.score = s;
     $("output").textContent =
       fmt(s.wer) + " WER · " + s.errors + " / " + s.words;
   } catch {
-    if (current === result) $("output").textContent = "Scoring unavailable";
+    if (valid()) $("output").textContent = "Scoring unavailable";
   }
 };
 $("#save").onclick = () => {

@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 test("replacement interrupts pending seek and stale score, cancel clears old data", async (t) => {
   const dir = fs.mkdtempSync(join(tmpdir(), "veritas-ui-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  for (const name of ["app.mjs", "speech.mjs"])
+  for (const name of ["app.mjs", "speech.mjs", "continuity.mjs"])
     fs.copyFileSync("web/" + name, join(dir, name));
   fs.mkdirSync(join(dir, "assets"));
   fs.writeFileSync(
@@ -70,6 +70,11 @@ test("replacement interrupts pending seek and stale score, cancel clears old dat
   }
   await third;
   assert.equal(get("#text").textContent, "No single face tracked");
+  const late = get("#score").onclick();
+  get("textarea").oninput();
+  respond({ok: true, json: () => ({wer: 0, errors: 0, words: 3})});
+  await late;
+  assert.equal(get("output").textContent, "");
   const score = get("#score").onclick();
   await open();
   respond({ ok: false, text: () => "stale" });

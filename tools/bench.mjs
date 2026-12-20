@@ -388,7 +388,10 @@ try {
           second,
         )) {
           const row = await fixture(path, kind, input);
-          if (!["lost-face", "flat-mouth"].includes(row.status)) process.exitCode = 1;
+          if (row.status !== "lost-face" &&
+              !(kind === "occlusion" && row.status === "flat-mouth") &&
+              !(kind === "speaker-cut" && row.status === "shot-change"))
+            process.exitCode = 1;
         }
         if (input.speaker)
           firstSpeaker ??= { speaker: input.speaker, path: media.silent };

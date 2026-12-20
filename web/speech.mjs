@@ -67,11 +67,18 @@ export function crop(ctx, img, t, out, index) {
 }
 
 // One sequential session. Discard the whole WASM heap on abort or failure.
-let worker;
+let worker, idleTimer;
+export function releaseDecoder() {
+  if (!worker || worker.onmessage) return;
+  clearTimeout(idleTimer);
+  worker.terminate();
+  worker = null;
+}
 export function infer(input, n, signal) {
   return new Promise((resolve, reject) => {
     signal.throwIfAborted();
     if (worker?.onmessage) throw Error("Decoder busy");
+    clearTimeout(idleTimer);
     worker ??= new Worker(new URL("./worker.mjs", import.meta.url), {
       type: "module",
     });
@@ -88,7 +95,11 @@ export function infer(input, n, signal) {
       clearTimeout(timer);
       signal.removeEventListener("abort", abort);
       active.onmessage = active.onerror = active.onmessageerror = null;
-      if (typeof value === "string") return resolve(value);
+      if (typeof value === "string") {
+        idleTimer = setTimeout(releaseDecoder, 120000);
+        idleTimer.unref?.();
+        return resolve(value);
+      }
       active.terminate();
       worker = null;
       reject(error ?? Error("Decoder failed"));

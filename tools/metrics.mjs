@@ -32,6 +32,11 @@ export function classify(r) {
       r.reason === (r.visual ? "" : "Decoder returned no words"))
     return r.visual.trim() ? "success" : "empty";
   if (r.visual !== null) throw Error("Invalid prediction");
+  if (r.reason.startsWith("Possible shot change at ")) {
+    if (!(Number.isFinite(r.cutSeconds) && r.cutSeconds > 0 && r.cutSeconds < r.frames / r.fps))
+      throw Error("Invalid cut time");
+    return "shot-change";
+  }
   if (r.reason === "Speech model absent") return "missing-model";
   if (r.reason === "Mouth region has no visible detail") return "flat-mouth";
   if ((r.reason === "No single face tracked" && !r.tracked) ||
@@ -96,7 +101,8 @@ export function aggregate(rows) {
       ? speech.reduce((n, r) => n + r.score.words, 0) : null,
     nonemptyCoverage: rate(count("success"), speech.length),
     empty: count("empty"),
-    abstentions: count("lost-face") + count("missing-model") + count("flat-mouth"),
+    abstentions: count("lost-face") + count("missing-model") + count("flat-mouth") + count("shot-change"),
+    shotChanges: count("shot-change"),
     flatMouth: count("flat-mouth"),
     missingModel: count("missing-model"),
     failures: count("failure"),

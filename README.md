@@ -1,6 +1,12 @@
-# Veritas · Clip lab 0.2
+# Veritas · Clip lab 0.3
 
 Explore what a silent video can tell you, then measure where the transcription fails. The dashboard connects a visual-only English decoder to eye and mouth close-ups, estimated blink events, and synchronized audio and movement traces. One local Go process serves the app. No account, API key, Node build, Python service or GPU setup required.
+
+[Start locally](#run-with-docker-compose) · [Follow the illustrated walkthrough](docs/guide.md) · [Check a prediction](docs/guide.md#4-check-a-prediction)
+
+![Veritas dashboard showing video playback, tracked eyes and mouth, a blink and synchronized signal traces](docs/images/dashboard.png)
+
+*Chromium analyzing a two-second animated drawing. All 50 samples tracked, with one blink and no decoded words. [See the steps and examples](docs/guide.md).*
 
 This is an experimental clip reviewer. It cannot determine truthfulness, intent or emotional state. Treat every predicted word as unverified.
 
@@ -83,7 +89,7 @@ Research setup includes the basic assets and roughly 203 MB of optional model we
 
 ## First run
 
-1. Choose a 2–5 second clip of yourself in good light, with a single face filling much of the frame. The hard limits are 0.5–12 seconds and 100 MiB. Browser codec support varies. Keep the full face visible. Use an uninterrupted shot and split clips at speaker changes. A cut to a different face can produce a combined hypothesis even with full tracking. Use footage you have permission to analyze.
+1. Choose a 2–5 second clip of yourself in good light, with a single face filling much of the frame. The hard limits are 0.5–12 seconds and 100 MiB. Browser codec support varies. Keep the full face visible. Use an uninterrupted shot and split clips at speaker changes. In research mode, a suspected hard cut withholds text and reports an estimated split time. Some switches can still pass undetected. Use footage you have permission to analyze.
 2. Open the file and select **Analyze**. Keep this tab active. Two seek passes can take longer than playback. The first pass samples the face. Research mode then aligns the mouth and decodes the entire utterance. Missing detections can block transcription while leaving the measurements available.
 3. Play or click the graphs to inspect a moment. The eye tiles follow screen position. Iris span is the average horizontal landmark distance in source pixels. Lid openness and jaw scores are model outputs. Blink events use a close/reopen threshold. The first-channel RMS trace has a −90 dBFS floor. These values have no medical or lie-detection interpretation.
 4. Expand **Compare with known words** after inference. Enter a human-verified transcript. Word error rate (WER) is the minimum number of word edits divided by reference word count. Insertions can push it over 100%. The scorer lowercases, removes straight and curly apostrophes and splits at other punctuation. A blank decoder result counts as deletions. An unavailable prediction cannot be scored.
@@ -109,7 +115,7 @@ node --test speech.test.mjs
 
 Node 20+ is only for the optional JavaScript tests. See [ROADMAP.md](ROADMAP.md) and [IMPLEMENTATION.md](IMPLEMENTATION.md) for the next milestones and test protocol. The source license is Apache-2.0. Separate model terms apply.
 
-## 0.2 local benchmark
+## Local benchmark
 
 See [the validation report](VALIDATION.md) for measured results and outstanding checks. The app still runs with Go and a browser alone. Cancel or open another file to interrupt analysis. Open the app at `http://127.0.0.1:8787/#debug` before analyzing to see an in-memory sheet of aligned mouths in research mode. Switching files or reanalyzing clears it. The sheet is excluded from exports.
 
@@ -161,4 +167,17 @@ To exercise a single real worker repeatedly without downloading footage, run the
 
 ~~~sh
 WORKER_RUNS=30 docker compose run --rm --build bench
+~~~
+
+### Reliability checks in 0.3
+
+Open one continuous shot per file. The visual decoder can now abstain on a sudden change in the image even when one face tracks in every frame. Review the suggested time and split the video in your editor. Lighting changes or abrupt movement can also trigger a warning. This check cannot identify a person or detect every speaker change.
+
+Changing the reference clears its previous score. Replacing a file releases the speech worker, as does two minutes of inactivity after a successful decode. An immediate repeat on the same clip can reuse the loaded model.
+
+To check the optional RAVDESS subset above, run the following with PILOT set to the subset directory. The first command tests six generated cuts and stops each of the 24 originals when it reaches alignment. The second investigates a previous run's successful predictions that differed after 25 Hz conversion. Set RUN to the results directory name printed by that benchmark. It remuxes the source video without audio, verifies decoded frame hashes and compares against the saved original prediction. Neither command prints prediction text.
+
+~~~sh
+docker compose run --rm --no-deps -T -v "$PILOT:/pilot:ro" --entrypoint node bench --input-type=module < tools/continuity.mjs
+docker compose run --rm --no-deps -T -v "$PILOT:/pilot:ro" --entrypoint node bench --input-type=module - "$RUN" < tools/remux.mjs
 ~~~

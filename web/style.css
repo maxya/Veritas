@@ -5,7 +5,7 @@ body {
   margin: 0;
   background: #0a1016;
   color: #eef6fa;
-  font: 15px system-ui;
+  font: 15px system-ui, Arial, sans-serif;
 }
 header,
 main {
@@ -32,7 +32,8 @@ header b {
 }
 small,
 strong,
-i {
+header svg {
+  vertical-align: middle;
   color: #62e4cc;
   font-style: normal;
 }
@@ -138,8 +139,8 @@ video,
   color: #9eb2c3;
   font-size: 13px;
 }
-#empty i {
-  font: 56px monospace;
+#empty svg {
+  margin: auto;
 }
 h2 {
   font-size: 21px;

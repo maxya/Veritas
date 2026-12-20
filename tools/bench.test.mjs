@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { aggregate, pair, classify } from "./metrics.mjs";
-import { infer, crop } from "../web/speech.mjs";
+import { boundary } from "../web/continuity.mjs";
+import { infer, crop, releaseDecoder } from "../web/speech.mjs";
 
 test("weighted WER includes all deletions and counts originals once", () => {
   const row = (status, errors, words) => ({
@@ -130,6 +131,14 @@ test("worker abort, transfer, reuse, error and recovery", async (t) => {
   }
   assert.equal(workers.length, 3);
   assert.ok(workers[1].closed);
+  releaseDecoder();
+  assert.ok(workers[2].closed);
+  const next = infer(new Float32Array(7744), 1, new AbortController().signal);
+  releaseDecoder();
+  assert.equal(workers[3].closed, undefined);
+  workers[3].onmessage({data: ""});
+  await next;
+  releaseDecoder();
 });
 
 test("reject contradictory and incomplete exports", () => {
@@ -162,4 +171,24 @@ test("flat central mask abstains even when both detectors track", () => {
   const status = classify(report);
   assert.equal(status, "flat-mouth");
   assert.equal(aggregate([{kind: "speech", report, status}]).abstentions, 1);
+});
+
+test("persistent edit triggers abstention, exposure and gradual motion do not", () => {
+  const a = [30, 140, 60, 30], b = [140, 30, 30, 60];
+  assert.ok(boundary([a, a, a, b, b, b]));
+  const small = [60, 110, 90, 0];
+  assert.ok(!boundary([a, a, a, small, small, small]));
+  assert.ok(!boundary([a, a, a, b, a, a]));
+  const brighter = a.map(x => x + 80);
+  assert.ok(!boundary([a, a, a, brighter, brighter, brighter]));
+  assert.ok(!boundary([0,1,2,3,4,5].map(i => [i*40, 240-i*40, 50, 50])));
+  const report = { ...trial(null, null).report, cutSeconds: 0.02,
+    reason: "Possible shot change at 0.02 s. Split the clip and retry." };
+  const status = classify(report);
+  assert.equal(status, "shot-change");
+  const result = aggregate([{kind: "speech", report, status, score:{errors:2,words:2}}]);
+  assert.equal(result.abstentions, 1);
+  assert.equal(result.endToEndWER.rate, 1);
+  assert.equal(result.decodedWER.rate, null);
+  assert.throws(() => classify({...report, cutSeconds: null}));
 });
