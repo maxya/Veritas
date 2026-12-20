@@ -49,6 +49,30 @@ services:
     volumes:
       - models:/app/web/assets:ro
       - results:/results
+
+  audio-assets:
+    profiles: [audio]
+    build:
+      context: .
+      target: assets
+    volumes:
+      - audio-models:/models
+    entrypoint: ["sh", "/app/audio-model.sh"]
+
+  audio:
+    profiles: [audio]
+    build:
+      context: .
+      target: audio
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    volumes:
+      - audio-models:/models:ro
 volumes:
   models:
   results:
+  audio-models:

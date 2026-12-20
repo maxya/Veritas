@@ -31,3 +31,11 @@ tools/**
 !tools/ui.test.mjs
 !tools/portrait.mjs
 !web/continuity.mjs
+!tools/audio-model.sh
+!cmd/
+cmd/**
+!cmd/audio/
+cmd/audio/**
+!cmd/audio/main.go
+!cmd/audio/main_test.go
+!web/comparison.mjs

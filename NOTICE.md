@@ -11,3 +11,5 @@ The installer fetches [MediaPipe Tasks Vision](https://github.com/google-ai-edge
 Design references include [Interview Scope](https://github.com/jimclydegm/LieDetectorAstra6.3) and [Awesome Astra Side Channel](https://github.com/sumleo/awesome-astra-side-channel). Neither is a runtime dependency. No OpenAI affiliation or API access is implied.
 
 The MIT license does not cover the video frames from [Admiral McRaven’s commencement address](https://www.youtube.com/watch?v=yaQZFhrW0fU) shown in the documentation or the separately downloaded [RAVDESS dataset](https://zenodo.org/records/1188976).
+
+The optional audio image builds [whisper.cpp v1.9.6](https://github.com/ggml-org/whisper.cpp/tree/v1.9.6) and includes its license at `/app/LICENSES/whisper.cpp.txt`. The installer downloads [ggml-tiny.en.bin](https://huggingface.co/ggerganov/whisper.cpp) separately. Review the [Whisper model card](https://github.com/openai/whisper/blob/main/model-card.md) before using predictions.

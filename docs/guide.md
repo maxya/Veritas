@@ -72,3 +72,22 @@ docker compose run --rm --no-deps -T \
   -v "$OUT:/output" --entrypoint node bench --input-type=module < tools/screenshots.mjs
 echo "$OUT"
 ~~~
+
+## Compare audio and video
+
+1. Use the [optional audio commands](../README.md#compare-speech-with-audio-in-04) with a short English clip. The installer stores the tiny.en weights in a separate Docker volume. Once installed, the transcription command works offline.
+2. Analyze the same file in Veritas. Expand **Compare with audio captions** and select the generated JSON. Re-encoding or trimming changes the file hash. Generate fresh captions for each edit. Matching hashes help catch mistakes and cannot verify what was said.
+3. Select a timestamp to play from that approximate segment start. Playback continues to the end of the clip. Check the original sound, especially when the model suggests a name or number. Background noise or silence can produce invented words.
+4. Read the audio words across the top and the visual words below. Underlined pairs differ. A dash means one sequence has an extra word. For example, if the audio reads “we can go” and the video reads “we go”, the dash under “can” marks the disagreement. Alignment uses the whole clip. It does not assign words to frames.
+
+You can replay audio captions even when lip reading abstains. A comparison requires visual words. For WER, enter a separately verified reference under **Compare with known words**. Veritas never uses the audio prediction as the reference. Analyzing again or changing the clip clears imported captions. Export omits them.
+
+### Test the comparison
+
+With the benchmark image and research assets installed, use a clear MP4 with a nonempty visual prediction. Keep the CLIP and PRIVATE variables from the audio commands. This check runs Chromium with the network disabled, tests rejection of a mismatched hash and checks that importing captions leaves the exported report byte-for-byte unchanged.
+
+~~~sh
+docker compose run --rm --no-deps -T \
+  -v "$CLIP:/clip.mp4:ro" -v "$PRIVATE/captions.json:/captions.json:ro" \
+  --entrypoint node bench --input-type=module < tools/audio-check.mjs
+~~~

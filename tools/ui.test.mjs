@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 test("replacement interrupts pending seek and stale score, cancel clears old data", async (t) => {
   const dir = fs.mkdtempSync(join(tmpdir(), "veritas-ui-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  for (const name of ["app.mjs", "speech.mjs", "continuity.mjs"])
+  for (const name of ["app.mjs", "speech.mjs", "continuity.mjs", "comparison.mjs"])
     fs.copyFileSync("web/" + name, join(dir, name));
   fs.mkdirSync(join(dir, "assets"));
   fs.writeFileSync(
@@ -82,4 +82,37 @@ test("replacement interrupts pending seek and stale score, cancel clears old dat
   assert.equal(get("output").textContent, "");
   assert.equal(get("#coverage").textContent, "—");
   URL.revokeObjectURL(v.src);
+});
+
+import { align, captions } from "../web/comparison.mjs";
+import { createHash } from "node:crypto";
+
+test("word alignment preserves both sequences and marks insertions and deletions", () => {
+  assert.deepEqual(align("We’re very close.", "we're close now"), [
+    ["were", "were"], ["very", "close"], ["close", "now"],
+  ]);
+  assert.deepEqual(align("A blue boat", "a boat"), [["a","a"],["blue",null],["boat","boat"]]);
+  assert.deepEqual(align("one two", "one and two"), [["one","one"],[null,"and"],["two","two"]]);
+  assert.deepEqual(align("none", ""), [["none",null]]);
+  assert.throws(() => align("word ".repeat(501), ""));
+});
+
+test("captions require a matching clip and ordered, bounded, nonempty segments", async () => {
+  const clip = new Blob(["sample"]);
+  const data = {
+    model: "whisper.cpp tiny.en",
+    clipSHA256: createHash("sha256").update("sample").digest("hex"),
+    transcription: [{offsets:{from:100,to:500},text:" a "},{offsets:{from:500,to:990},text:"b"}],
+  };
+  const file = () => new Blob([JSON.stringify(data)]);
+  const value = await captions(file(), clip, 1);
+  assert.equal(value.text, "a b");
+  assert.equal(value.segments[0].start, 0.1);
+  await assert.rejects(captions(file(), new Blob(["other"]), 1), /different clip/);
+  await assert.rejects(captions(file(), clip, 0.6));
+  await assert.rejects(captions(new Blob(["x".repeat(65537)]), clip, 1));
+  data.transcription[1].offsets.from = 499;
+  await assert.rejects(captions(file(), clip, 1));
+  data.transcription = [];
+  await assert.rejects(captions(file(), clip, 1));
 });

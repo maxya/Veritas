@@ -191,3 +191,20 @@ docker compose run --rm --no-deps -T -v "$PILOT:/pilot:ro" --entrypoint node ben
 ## License
 
 Original Veritas code is available under the [MIT License](LICENSE). The adapted Auto-AVSR mouth alignment retains its [Apache-2.0 license](LICENSES/Apache-2.0.txt). The optional speech model is for **noncommercial research only**. See [third-party notices](NOTICE.md) for attribution and the terms for models and media.
+
+## Compare speech with audio in 0.4
+
+After **Analyze**, expand **Compare with known words** to see individual edits alongside WER. To compare two independent predictions instead, use the optional English whisper.cpp tool. It runs on CPU in an offline container and never sends the clip to the Go web server.
+
+~~~sh
+# One-time online setup, separate from the visual model
+docker compose build audio
+docker compose run --rm --build audio-assets
+
+# Use the exact MP4 or WebM you open in Veritas
+CLIP=/absolute/path/to/clip.mp4
+PRIVATE=$(mktemp -d /tmp/veritas-audio-XXXXXXXX)
+docker compose run --rm --no-deps -T audio < "$CLIP" > "$PRIVATE/captions.json" && echo "$PRIVATE/captions.json"
+~~~
+
+Choose that file under **Compare with audio captions**. Click a timestamp to replay from the segment start. The file includes an unverified transcript and a SHA-256 hash of the clip. Keep it private. See the [audio comparison guide](docs/guide.md#compare-audio-and-video) for interpretation and testing.

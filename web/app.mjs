@@ -1,3 +1,4 @@
+import { align, captions } from "./comparison.mjs";
 import { shotMonitor } from "./continuity.mjs";
 import { transform, crop, infer, releaseDecoder } from "./speech.mjs";
 const $ = (q) => document.querySelector(q),
@@ -68,6 +69,9 @@ function clear() {
     $("#" + id).textContent = "—";
   frames = [];
   result = null;
+  resetCaptions();
+  $("#captions").disabled = true;
+  $("#referenceDiff").textContent = "";
   $("#save").disabled = $("#score").disabled = true;
   $("output").textContent = $("textarea").value = "";
   $("#text").textContent = "Awaiting analysis";
@@ -277,6 +281,7 @@ $("#run").onclick = async () => {
     if (result) {
       $("#text").textContent = result.visual || result.reason;
       $("#save").disabled = false;
+      $("#captions").disabled = false;
       $("#score").disabled = result.visual === null;
     }
     busy = false;
@@ -376,6 +381,7 @@ document.querySelectorAll(".plot").forEach(
 let scoreRevision = 0;
 function invalidateScore() {
   scoreRevision++;
+  $("#referenceDiff").textContent = "";
   if (result) delete result.score;
   $("output").textContent = "";
 }
@@ -404,6 +410,7 @@ $("#score").onclick = async () => {
     const s = await r.json();
     if (!valid()) return;
     result.score = s;
+    showDiff($("#referenceDiff"), "Reference", $("textarea").value, result.visual);
     $("output").textContent =
       fmt(s.wer) + " WER · " + s.errors + " / " + s.words;
   } catch {
@@ -426,4 +433,56 @@ $("#save").onclick = () => {
   a.download = "veritas.json";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+};
+
+// Render labels and gaps even without color. Raw captions are never HTML.
+function showDiff(target, label, source, visual) {
+  const pairs = align(source, visual);
+  const note = document.createElement("p");
+  note.textContent = label + " above · Video below · Dash means a missing word";
+  target.append(note);
+  const list = document.createElement("div");
+  list.className = "pairs";
+  for (const [a, b] of pairs) {
+    const pair = document.createElement("div");
+    if (a !== b) pair.className = "different";
+    pair.textContent = (a ?? "—") + "\n" + (b ?? "—");
+    list.append(pair);
+  }
+  target.append(list);
+}
+
+let captionRevision = 0;
+function resetCaptions() {
+  captionRevision++;
+  $("#captions").value = "";
+  for (const id of ["audioStatus", "segments", "audioDiff"])
+    $("#" + id).textContent = "";
+}
+$("#captions").onchange = async (event) => {
+  const file = event.target.files[0];
+  if (!file || !result || busy) return;
+  resetCaptions();
+  const revision = captionRevision;
+  const status = $("#audioStatus");
+  status.textContent = "Checking clip…";
+  try {
+    const {segments, text} = await captions(file, clip, v.duration);
+    if (revision !== captionRevision) return;
+    status.textContent = "Whisper tiny.en · Unverified audio · Select a segment to replay";
+    for (const segment of segments) {
+      const button = document.createElement("button");
+      button.textContent = segment.start.toFixed(2) + " s · " + segment.text;
+      button.onclick = () => {
+        if (revision !== captionRevision || busy) return;
+        v.currentTime = segment.start;
+        v.play().catch(() => {});
+      };
+      $("#segments").append(button);
+    }
+    if (result.visual?.trim()) showDiff($("#audioDiff"), "Audio", text, result.visual);
+    else $("#audioDiff").textContent = "No visual words to compare.";
+  } catch (e) {
+    if (revision === captionRevision) status.textContent = e.message;
+  }
 };

@@ -3,13 +3,17 @@
 set -eu
 cd "$(dirname "$0")/.."
 docker compose --profile bench config -q
-VERITAS_RESEARCH=1 docker compose --profile bench config --format json | node -e '
+VERITAS_RESEARCH=1 docker compose --profile bench --profile audio config --format json | node -e '
 const assert = require("node:assert/strict");
-const {app,assets,bench} = JSON.parse(require("fs").readFileSync(0)).services;
+const {app,assets,bench,audio} = JSON.parse(require("fs").readFileSync(0)).services;
 assert.equal(app.ports.length,1);
 assert.equal(app.ports[0].host_ip,"127.0.0.1");
 assert.equal(app.ports[0].published,"8787");
 assert.equal(bench.network_mode,"none");
+assert.equal(audio.network_mode,"none");
+assert.equal(audio.read_only,true);
+assert.equal(audio.volumes.length,1);
+assert.ok(audio.volumes.some(v=>v.source==="audio-models" && v.read_only));
 assert.equal(String(assets.environment.VERITAS_RESEARCH),"1");
 for (const service of [app,bench]) {
   assert.equal(service.depends_on.assets.condition,"service_completed_successfully");

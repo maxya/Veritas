@@ -229,3 +229,31 @@ footer p {
     font-size: 17px;
   }
 }
+.grid > section { min-width: 0; }
+#captions { max-width: 100%; }
+#segments button {
+  display: block;
+  margin: 6px 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.pairs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.pairs div {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  text-align: center;
+  font: 14px/1.6 monospace;
+  background: #172c36;
+  padding: 3px 7px;
+  border-radius: 4px;
+}
+.pairs .different {
+  color: #ffd594;
+  border-bottom: 2px solid currentColor;
+  background: #382e22;
+}

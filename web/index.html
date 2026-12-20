@@ -64,6 +64,15 @@
             ></textarea
             ><button id="score" disabled>Score transcript</button>
             <output></output>
+            <div id="referenceDiff"></div>
+          </details>
+          <details id="audioReview">
+            <summary>Compare with audio captions</summary>
+            <p>After analysis, choose the JSON from the optional Docker audio tool. Both predictions can be wrong. Captions stay out of the export.</p>
+            <input id="captions" type="file" accept=".json" aria-label="Audio captions JSON" disabled />
+            <p id="audioStatus" role="status"></p>
+            <div id="segments"></div>
+            <div id="audioDiff"></div>
           </details>
         </div>
         <div class="panel">

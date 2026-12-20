@@ -49,14 +49,14 @@ try {
   if (!report.visual?.trim() || report.frames !== report.tracked)
     throw Error("Expected a fully tracked speech example");
   {
-    await page.click("summary");
+    await page.locator("summary").first().click();
     await shot("compare", page.locator(".panel").nth(1));
     await page.fill("textarea", readFileSync("/reference.txt","utf8").trim());
     await page.click("#score");
     await page.waitForFunction(() => document.querySelector("output").textContent.includes("WER"));
     console.log(await page.textContent("output"));
     await shot("score", page.locator(".panel").nth(1));
-    await page.click("summary");
+    await page.locator("summary").first().click();
   }
   await analyze("wide", "1106.00", "3.20", "fps=25");
   await seek(0.42);
