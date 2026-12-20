@@ -76,8 +76,14 @@ test("replacement interrupts pending seek and stale score, cancel clears old dat
   await late;
   assert.equal(get("output").textContent, "");
   const score = get("#score").onclick();
+  let finishRead;
+  const pending = get("#captions").onchange({ target: { files: [{size: 10, text: () => new Promise(resolve => { finishRead = resolve; })}] } });
   await open();
   respond({ ok: false, text: () => "stale" });
+  finishRead("{}");
+  await pending;
+  assert.equal(get("#audioStatus").textContent, "");
+  assert.equal(get("#captions").disabled, true);
   await score;
   assert.equal(get("output").textContent, "");
   assert.equal(get("#coverage").textContent, "—");
@@ -89,7 +95,7 @@ import { createHash } from "node:crypto";
 
 test("word alignment preserves both sequences and marks insertions and deletions", () => {
   assert.deepEqual(align("We’re very close.", "we're close now"), [
-    ["were", "were"], ["very", "close"], ["close", "now"],
+    ["were", "were"], ["very", null], ["close", "close"], [null, "now"],
   ]);
   assert.deepEqual(align("A blue boat", "a boat"), [["a","a"],["blue",null],["boat","boat"]]);
   assert.deepEqual(align("one two", "one and two"), [["one","one"],[null,"and"],["two","two"]]);

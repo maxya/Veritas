@@ -91,3 +91,9 @@ docker compose run --rm --no-deps -T \
   -v "$CLIP:/clip.mp4:ro" -v "$PRIVATE/captions.json:/captions.json:ro" \
   --entrypoint node bench --input-type=module < tools/audio-check.mjs
 ~~~
+
+Run the generated audio controls separately. The adapter should return no captions for a missing audio track, digital silence or the 500 Hz test tone. Its simple signal check cannot reject every kind of background noise or music.
+
+~~~sh
+docker compose run --rm --no-deps -T --entrypoint sh audio < tools/audio-controls.sh
+~~~
