@@ -83,7 +83,7 @@ Research setup includes the basic assets and roughly 203 MB of optional model we
 
 ## First run
 
-1. Choose a 2–5 second clip of yourself in good light, with a single face filling much of the frame. The hard limits are 0.5–12 seconds and 100 MiB. Browser codec support varies. Keep the full face visible. Use footage you have permission to analyze.
+1. Choose a 2–5 second clip of yourself in good light, with a single face filling much of the frame. The hard limits are 0.5–12 seconds and 100 MiB. Browser codec support varies. Keep the full face visible. Use an uninterrupted shot and split clips at speaker changes. A cut to a different face can produce a combined hypothesis even with full tracking. Use footage you have permission to analyze.
 2. Open the file and select **Analyze**. Keep this tab active. Two seek passes can take longer than playback. The first pass samples the face. Research mode then aligns the mouth and decodes the entire utterance. Missing detections can block transcription while leaving the measurements available.
 3. Play or click the graphs to inspect a moment. The eye tiles follow screen position. Iris span is the average horizontal landmark distance in source pixels. Lid openness and jaw scores are model outputs. Blink events use a close/reopen threshold. The first-channel RMS trace has a −90 dBFS floor. These values have no medical or lie-detection interpretation.
 4. Expand **Compare with known words** after inference. Enter a human-verified transcript. Word error rate (WER) is the minimum number of word edits divided by reference word count. Insertions can push it over 100%. The scorer lowercases, removes straight and curly apostrophes and splits at other punctuation. A blank decoder result counts as deletions. An unavailable prediction cannot be scored.
@@ -138,3 +138,27 @@ Each original gets a fresh browser context, a warm repeat on successful export, 
 Use 20–30 consented unseen originals and freeze hand transcripts before viewing predictions. Split speakers from tuning data. Aggregate condition buckets are frontal, low-light, angled, compressed, obscured and other. Track names and numbers separately in private review. Review failures before applying the roadmap's controlled-pilot target. Do not infer intent or truthfulness.
 
 Additional checks are `node --test tools/*.test.mjs` (requires FFmpeg) and `node tools/micro.mjs` (synthetic JavaScript arithmetic only).
+
+### Optional scripted speech benchmark
+
+For eligible **noncommercial research only**, review [RAVDESS by Livingstone and Russo](https://zenodo.org/records/1188976), the [consent and methods paper](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0196391), [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) and NOTICE.md first. The following is a separate opt-in download of about 100 MiB. It uses the first six actors, both neutral spoken statements and both takes. No song, training or emotion analysis is involved.
+
+~~~sh
+VERITAS_RESEARCH=1 docker compose up -d --build
+docker compose --profile bench build bench
+OUT=$(mktemp -d /tmp/veritas-ravdess-XXXXXXXX)
+docker run --rm -i --read-only --user "$(id -u):$(id -g)" --cap-drop ALL \
+  -v "$OUT:/output" --entrypoint node veritas-bench --input-type=module < tools/ravdess.mjs
+PILOT="$OUT/subset"
+VERITAS_RESEARCH=1 docker compose run --rm --build -v "$PILOT:/pilot:ro" bench /pilot/pilot.jsonl
+~~~
+
+The downloader runs with network access and only a fresh output directory mounted. It checks individual ZIP entry CRCs and records local SHA-256 values in sources.json. Keep that directory outside the checkout. The separate evaluation container has only loopback and a read-only input mount. Commands assume Linux with the default Compose project name and host UID 1000. For other accounts ensure UID 1000 in the benchmark can read the pilot without granting public access.
+
+Script labels are fixed before inference. The two sentences share vocabulary, and speakers and takes recur. This benchmark cannot establish performance on spontaneous speech or unknown speakers. Never tune on these recordings and then report them as a held-out evaluation. Inspect the aggregate even on nonzero exit. A pair that lacks two identical successful decodes fails the agreement check.
+
+To exercise a single real worker repeatedly without downloading footage, run the following with research assets installed. WORKER_RUNS accepts 2–100 and defaults to 6. The report records whole-container memory in bytes after each call when cgroup v2 is available.
+
+~~~sh
+WORKER_RUNS=30 docker compose run --rm --build bench
+~~~

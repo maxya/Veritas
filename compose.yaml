@@ -45,6 +45,7 @@ services:
       CHALLENGES: ${CHALLENGES:-0}
       VERITAS_CGROUP: "1"
       TRIAL_MS: ${TRIAL_MS:-180000}
+      WORKER_RUNS: ${WORKER_RUNS:-6}
     volumes:
       - models:/app/web/assets:ro
       - results:/results

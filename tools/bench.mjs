@@ -58,6 +58,7 @@ function manifest(path) {
 }
 
 const timeout = Number(process.env.TRIAL_MS ?? 180000);
+const repeats = Number(process.env.WORKER_RUNS ?? 6);
 const base = external(os.tmpdir());
 const out = fs.mkdtempSync(
   join(external(process.env.VERITAS_RESULTS || base), "veritas-results-"),
@@ -272,6 +273,7 @@ try {
   fs.writeFileSync(join(out, "trials.jsonl"), "");
   if (!Number.isSafeInteger(timeout) || timeout < 1 || timeout > 2147483647)
     throw Error();
+  if (!Number.isSafeInteger(repeats) || repeats < 2 || repeats > 100) throw Error();
   const inputs = manifest(process.argv[2]);
   meta.requested = inputs.length;
   for (const name of [
@@ -302,7 +304,8 @@ try {
   stage = "browser runtime";
   meta.runtime = null;
   try {
-    meta.runtime = await runtime(browser, origin, meta.research, timeout);
+    meta.runtime = await runtime(browser, origin, meta.research, timeout, repeats,
+      () => Number(resource("memory.current")) || null);
     if (!meta.runtime.wasm || !meta.runtime.webgl2) process.exitCode = 1;
   } catch {
     console.error("Browser runtime check failed");
@@ -372,6 +375,7 @@ try {
       meta.pairs.push(passed);
       if (!passed) process.exitCode = 1;
       if (process.env.CHALLENGES === "1") {
+        stage = "challenges";
         const second =
           input.speaker &&
           firstSpeaker &&
@@ -391,8 +395,8 @@ try {
       }
     } catch {
       check();
-      meta.pairs.push(null);
-      record({ id: input.id, kind: "pair", status: "failure" });
+      if (stage === "matched controls") meta.pairs.push(null);
+      record({ id: input.id, kind: stage === "challenges" ? "challenge" : "pair", status: "failure" });
     }
   }
   meta.completed = true;

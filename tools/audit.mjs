@@ -89,7 +89,7 @@ export async function audit(browser, origin, { path, reference, vfr, mirrored, r
 
 // Exercise the actual worker without bypassing face rejection in the app.
 // Constant input is a runtime probe only. Never retain or score its text.
-export async function runtime(browser, origin, research, timeout) {
+export async function runtime(browser, origin, research, timeout, repeats, memory) {
   const ctx = await browser.newContext({ serviceWorkers: "block" });
   let blocked = false;
   try {
@@ -102,7 +102,8 @@ export async function runtime(browser, origin, research, timeout) {
     const page = await ctx.newPage();
     page.setDefaultTimeout(timeout);
     await page.goto(origin);
-    const result = await page.evaluate(async (research) => {
+    await page.exposeFunction("sampleMemory", memory);
+    const result = await page.evaluate(async ({ research, repeats }) => {
       const gl = document.createElement("canvas").getContext("webgl2");
       const ext = gl?.getExtension("WEBGL_debug_renderer_info");
       const info = {
@@ -120,19 +121,20 @@ export async function runtime(browser, origin, research, timeout) {
       controller.abort();
       if (!(await cancelled.then(() => false, e => e.name === "AbortError")))
         throw Error("Abort failed");
-      const seconds = [];
+      const seconds = [], memoryBytes = [];
       let first;
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < repeats; i++) {
         const x = input();
         const start = performance.now();
         const text = await infer(x, n, new AbortController().signal);
         seconds.push((performance.now() - start) / 1000);
+        memoryBytes.push(await window.sampleMemory());
         if (i === 0) first = text;
         if (x.byteLength || text !== first) throw Error("Unstable worker");
       }
-      info.synthetic = { frames: n, seconds, empty: !first.trim(), abortRecovered: true };
+      info.synthetic = { frames: n, seconds, memoryBytes, empty: !first.trim(), abortRecovered: true };
       return info;
-    }, research);
+    }, { research, repeats });
     if (blocked) throw Error();
     return result;
   } finally {

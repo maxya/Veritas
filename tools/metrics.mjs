@@ -91,6 +91,9 @@ export function aggregate(rows) {
     endToEndWER: wer(speech),
     decodedWER: wer(decoded),
     decoded: decoded.length,
+    successfulPredictions: count("success"),
+    referenceWords: speech.every(r => r.score)
+      ? speech.reduce((n, r) => n + r.score.words, 0) : null,
     nonemptyCoverage: rate(count("success"), speech.length),
     empty: count("empty"),
     abstentions: count("lost-face") + count("missing-model") + count("flat-mouth"),

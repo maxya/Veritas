@@ -21,6 +21,9 @@ test("weighted WER includes all deletions and counts originals once", () => {
   assert.equal(a.decodedWER.rate, 2 / 10);
   assert.equal(a.nonemptyCoverage.rate, 1 / 5);
   assert.equal(a.abstentions, 1);
+  assert.equal(a.successfulPredictions, 1);
+  assert.equal(a.referenceWords, 16);
+  assert.equal(aggregate([{ kind: "speech" }]).referenceWords, null);
   assert.equal(a.timeouts, 1);
   assert.equal(a.failures, 1);
   assert.equal(aggregate([]).decodedWER.rate, null);
