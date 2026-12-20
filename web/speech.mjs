@@ -1,4 +1,6 @@
-// Four means derived from Auto-AVSR's 20words_mean_face.npy (see NOTICE).
+// Alignment adapted from Auto-AVSR, Copyright 2023 Imperial College London
+// (Pingchuan Ma), Apache-2.0. Veritas uses four 20words_mean_face.npy
+// averages, a JS similarity fit and direct Canvas sampling. See NOTICE.md.
 const ref = [
   [102.074, 94.272],
   [156.361, 93.578],

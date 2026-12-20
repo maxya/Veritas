@@ -9,9 +9,13 @@ FROM alpine:3.23 AS assets
 RUN apk add --no-cache ca-certificates curl tar coreutils
 WORKDIR /app
 COPY setup.sh container-setup.sh ./
+COPY LICENSE NOTICE.md /app/
+COPY LICENSES/Apache-2.0.txt /app/LICENSES/
 ENTRYPOINT ["sh", "container-setup.sh"]
 
 FROM scratch AS bundle
+COPY LICENSE NOTICE.md /app/
+COPY LICENSES/Apache-2.0.txt /app/LICENSES/
 COPY --from=build /veritas /usr/local/bin/veritas
 COPY --from=build /src/web/ /app/web/
 

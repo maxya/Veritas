@@ -1,5 +1,10 @@
 **
 !Dockerfile
+!LICENSE
+!NOTICE.md
+!LICENSES/
+LICENSES/**
+!LICENSES/Apache-2.0.txt
 !go.mod
 !main.go
 !main_test.go

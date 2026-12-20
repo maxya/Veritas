@@ -119,7 +119,7 @@ go vet ./...
 node --test speech.test.mjs
 ~~~
 
-Node 20+ is only for the optional JavaScript tests. See [benchmark methods and limitations](docs/benchmarks.md) and [reliability checks](#reliability-checks-in-03). The source license is Apache-2.0. Separate model terms apply.
+Node 20+ is only for the optional JavaScript tests. See [benchmark methods and limitations](docs/benchmarks.md) and [reliability checks](#reliability-checks-in-03).
 
 ## Local benchmark
 
@@ -187,3 +187,7 @@ To check the optional RAVDESS subset above, run the following with PILOT set to 
 docker compose run --rm --no-deps -T -v "$PILOT:/pilot:ro" --entrypoint node bench --input-type=module < tools/continuity.mjs
 docker compose run --rm --no-deps -T -v "$PILOT:/pilot:ro" --entrypoint node bench --input-type=module - "$RUN" < tools/remux.mjs
 ~~~
+
+## License
+
+Original Veritas code is available under the [MIT License](LICENSE). The adapted Auto-AVSR mouth alignment retains its [Apache-2.0 license](LICENSES/Apache-2.0.txt). The optional speech model is for **noncommercial research only**. See [third-party notices](NOTICE.md) for attribution and the terms for models and media.

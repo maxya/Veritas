@@ -35,9 +35,15 @@ if [ "${1:-}" = --research ]; then
     ort-wasm-simd-threaded.mjs ort-wasm-simd-threaded.wasm
 fi
 STUB
+check_readable() {
+  test -z "$(find web/assets/vision_bundle.mjs web/assets/wasm -type f ! -perm -004 -print)"
+}
 export VERITAS_RESEARCH=0
 sh container-setup.sh
+check_readable
+chmod 640 web/assets/vision_bundle.mjs web/assets/wasm/*
 sh container-setup.sh
+check_readable
 test "$(wc -l < calls)" -eq 1
 echo broken > web/assets/face.task
 sh container-setup.sh
@@ -46,9 +52,10 @@ VERITAS_RESEARCH=1 sh container-setup.sh
 VERITAS_RESEARCH=1 sh container-setup.sh
 sh container-setup.sh
 test "$(wc -l < calls)" -eq 3
-chmod 640 web/assets/vision_bundle.mjs
+chmod 640 web/assets/vision_bundle.mjs web/assets/wasm/*
 sh container-setup.sh
-test "$(find web/assets -type f -perm 0640 | wc -l)" -eq 0
+check_readable
+test "$(wc -l < calls)" -eq 3
 echo corrupt > web/assets/tokens.json
 sh container-setup.sh
 test "$(wc -l < calls)" -eq 4
