@@ -1,14 +1,20 @@
-# Veritas · Clip lab 0.3
+# Veritas · Local lip reading and video analysis
 
-Explore what a silent video can tell you, then measure where the transcription fails. The dashboard connects a visual-only English decoder to eye and mouth close-ups, estimated blink events, and synchronized audio and movement traces. One local Go process serves the app. No account, API key, Node build, Python service or GPU setup required.
+Veritas runs in your browser. Open a short clip to track blinks, inspect mouth movements and replay a moment alongside its audio level. The optional English **lip reading** model predicts words from video alone. Compare them with a verified transcript to measure word error rate.
 
-[Start locally](#run-with-docker-compose) · [Follow the illustrated walkthrough](docs/guide.md) · [Check a prediction](docs/guide.md#4-check-a-prediction)
+[Run with Docker](#run-with-docker-compose) · [Illustrated guide](docs/guide.md) · [Astra video analysis comparison](docs/astra-video-analysis.md) · [Benchmark results](docs/benchmarks.md)
 
 ![Veritas analyzing Admiral McRaven’s address with eye and mouth tracking, a visual speech hypothesis and synchronized traces](docs/images/dashboard.png)
 
 *From [Admiral William H. McRaven’s 2014 UT Austin commencement address](https://www.youtube.com/watch?v=yaQZFhrW0fU&t=1108s). Veritas tracked all 86 samples but missed two of six words. The text on screen is the model’s hypothesis. [See the comparison](docs/guide.md#4-check-a-prediction).*
 
-This is an experimental clip reviewer. It cannot determine truthfulness, intent or emotional state. Treat every predicted word as unverified.
+## Looking for the Astra 6.3 lie detector?
+
+[Interview Scope](https://github.com/jimclydegm/LieDetectorAstra6.3) is the project behind that GitHub name. It inspired Veritas’s synchronized video review. Veritas is an independent tool for checking what a speaker **appears to say**. It runs locally on CPU without GPT-6.3 Astra, an API key or a GPU.
+
+**Can Veritas tell if someone is lying?** No. A blink marks a moment you can replay. Word error rate tells you how closely a prediction matches the reference. Neither measures honesty, intent or emotion.
+
+[Compare the two tools](docs/astra-video-analysis.md) or [see where the lip reader missed two words](docs/guide.md#4-check-a-prediction).
 
 ## Run with Docker Compose
 
@@ -22,7 +28,7 @@ curl -fsS http://127.0.0.1:8787/api/status
 
 Open http://127.0.0.1:8787 in Chromium. Use this exact address for the host and origin checks. The app image serves the frontend, worker and Go API on one origin. Interactive inference runs in the visiting browser so selected media stays there. The automated benchmark runs its own Chromium, FFmpeg, frontend and Go server entirely inside Docker. Neither mode requires a host Go, Node or FFmpeg installation.
 
-The one-shot assets service downloads and verifies motion assets on first start. For eligible research use after reviewing NOTICE.md and model terms, run the following and reload the page. Check that motion is true and research changes from false to true. The health check tests readable, nonempty motion assets. The installer verifies hashes.
+The one-shot assets service downloads and verifies motion assets on first start. Review [the model terms](docs/benchmarks.md#model-and-data-terms). For eligible noncommercial research, run the following and reload the page. Check that motion is true and research changes from false to true. The health check tests readable, nonempty motion assets. The installer verifies hashes.
 
 ~~~sh
 VERITAS_RESEARCH=1 docker compose up --build -d
@@ -79,7 +85,7 @@ sh setup.sh
 go run .
 ~~~
 
-Visit http://127.0.0.1:8787 explicitly. The default install enables motion analysis. To include the English lip reader, review NOTICE.md and the linked research-only model terms. For eligible use, run the following instead of the basic installer, then start the server or reload the page.
+Visit http://127.0.0.1:8787 explicitly. The default install enables motion analysis. To include the English lip reader, review [the research model terms](docs/benchmarks.md#model-and-data-terms). For eligible use, run the following instead of the basic installer, then start the server or reload the page.
 
 ~~~sh
 sh setup.sh --research
@@ -113,13 +119,13 @@ go vet ./...
 node --test speech.test.mjs
 ~~~
 
-Node 20+ is only for the optional JavaScript tests. See [ROADMAP.md](ROADMAP.md) and [IMPLEMENTATION.md](IMPLEMENTATION.md) for the next milestones and test protocol. The source license is Apache-2.0. Separate model terms apply.
+Node 20+ is only for the optional JavaScript tests. See [benchmark methods and limitations](docs/benchmarks.md) and [reliability checks](#reliability-checks-in-03). The source license is Apache-2.0. Separate model terms apply.
 
 ## Local benchmark
 
-See [the validation report](VALIDATION.md) for measured results and outstanding checks. The app still runs with Go and a browser alone. Cancel or open another file to interrupt analysis. Open the app at `http://127.0.0.1:8787/#debug` before analyzing to see an in-memory sheet of aligned mouths in research mode. Switching files or reanalyzing clears it. The sheet is excluded from exports.
+See [the validation summary](docs/benchmarks.md) for measured results and outstanding checks. The app still runs with Go and a browser alone. Cancel or open another file to interrupt analysis. Open the app at `http://127.0.0.1:8787/#debug` before analyzing to see an in-memory sheet of aligned mouths in research mode. Switching files or reanalyzing clears it. The sheet is excluded from exports.
 
-For native benchmarking add Node 20+, FFmpeg with libvpx, libx264 and libopus, and the locked Playwright development dependency. From the project root, prepare once with `npm ci`, `npx playwright install chromium` and `sh setup.sh`. Set CHROMIUM to an existing compatible executable to skip the browser download. Eligible research users should review NOTICE.md and run `sh setup.sh --research` **even after a 0.1 install** to extract the module worker runtime. Installation needs network access. Trials use loopback only.
+For native benchmarking add Node 20+, FFmpeg with libvpx, libx264 and libopus, and the locked Playwright development dependency. From the project root, prepare once with `npm ci`, `npx playwright install chromium` and `sh setup.sh`. Set CHROMIUM to an existing compatible executable to skip the browser download. Eligible research users should review [model and data terms](docs/benchmarks.md#model-and-data-terms) and run `sh setup.sh --research` **even after a 0.1 install** to extract the module worker runtime. Installation needs network access. Trials use loopback only.
 
 Run generated controls with one command.
 
@@ -147,7 +153,7 @@ Additional checks are `node --test tools/*.test.mjs` (requires FFmpeg) and `node
 
 ### Optional scripted speech benchmark
 
-For eligible **noncommercial research only**, review [RAVDESS by Livingstone and Russo](https://zenodo.org/records/1188976), the [consent and methods paper](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0196391), [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) and NOTICE.md first. The following is a separate opt-in download of about 100 MiB. It uses the first six actors, both neutral spoken statements and both takes. No song, training or emotion analysis is involved.
+For eligible **noncommercial research only**, review [RAVDESS by Livingstone and Russo](https://zenodo.org/records/1188976), the [consent and methods paper](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0196391), [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) and [model and data terms](docs/benchmarks.md#model-and-data-terms) first. The following is a separate opt-in download of about 100 MiB. It uses the first six actors, both neutral spoken statements and both takes. No song, training or emotion analysis is involved.
 
 ~~~sh
 VERITAS_RESEARCH=1 docker compose up -d --build

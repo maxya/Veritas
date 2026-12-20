@@ -1,10 +1,12 @@
-# Review your first clip
+# Lip reading and face tracking in Veritas
 
 [Start Veritas with Docker Compose](../README.md#run-with-docker-compose) and open [the local dashboard](http://127.0.0.1:8787) in Chromium. You can follow steps 1–3 and export measurements with a motion-only install. Word prediction and scoring require the optional research model.
 
 This walkthrough uses [Admiral William H. McRaven’s 2014 UT Austin commencement address](https://www.youtube.com/watch?v=yaQZFhrW0fU&t=1108s). The screenshots show local Chromium runs on two excerpts. The main example starts at **18:28.16** and uses a 640 × 480 crop of the 1280 × 720 video. The original video is not bundled.
 
 ![Before loading a file, Open clip is enabled and the source and signal panels are empty](images/start.png)
+
+If you came from the [Astra 6.3 video analysis demo](astra-video-analysis.md), try the exercise below. Follow the jaw trace to a moment in the speech, then compare the predicted words with the recording. You can do both locally without an Astra account.
 
 ## 1. Pick a shot
 
@@ -14,7 +16,7 @@ Click **Open clip** and select a local WebM or a browser-supported MP4. The limi
 
 ![A 640 by 480 clip is ready and Analyze is enabled](images/ready.png)
 
-## 2. Analyze and replay
+## 2. Replay eye and mouth movements
 
 Select **Analyze** and keep the tab active. Veritas samples 25 times per second. Research mode makes another pass to align the mouth before decoding. **Cancel** clears the current analysis. Opening another clip also clears the old result, so export anything you need first.
 
@@ -31,7 +33,7 @@ Click the peak near the middle of **Jaw open**. At **1.62 s** the jaw score read
 | Iris span 10.4 px | Apparent width in the cropped video. Framing and distance matter. |
 | Gold audio trace at −30.6 dBFS | First-channel audio level. A dash means no measurement was available. |
 
-## 3. Handle a gap
+## 3. Troubleshoot missing face tracking
 
 Try the wider shot starting at **18:26**. McRaven looks down, and his cap obscures part of his face. Veritas tracks only **16 of 80** samples and withholds a prediction. The gaps in the green traces show where measurements are missing.
 
