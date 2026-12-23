@@ -96,3 +96,45 @@ func TestMissingAssets(t *testing.T) {
 		t.Fatal(res.Body)
 	}
 }
+
+func TestRuntimeFilesOnly(t *testing.T) {
+	h := handler()
+	entries, err := os.ReadDir("web")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if !strings.HasSuffix(entry.Name(), ".mjs") && entry.Name() != "style.css" {
+			continue
+		}
+		r := httptest.NewRecorder()
+		h.ServeHTTP(r, httptest.NewRequest("GET", "http://"+addr+"/"+entry.Name(), nil))
+		if r.Code != 200 {
+			t.Errorf("runtime file %s: %d", entry.Name(), r.Code)
+		}
+	}
+	dir := t.TempDir()
+	old, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chdir(old)
+	if err = os.MkdirAll("web/assets", 0755); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/review.json", "/assets/.verified", "/assets/clip.webm", "/assets/"} {
+		if !strings.HasSuffix(path, "/") {
+			if err = os.WriteFile("web"+path, []byte("private"), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		r := httptest.NewRecorder()
+		h.ServeHTTP(r, httptest.NewRequest("GET", "http://"+addr+path, nil))
+		if r.Code != 404 {
+			t.Errorf("%s: %d", path, r.Code)
+		}
+	}
+}

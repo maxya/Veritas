@@ -22,7 +22,7 @@
       <input hidden type="file" id="file" accept="video/*" />
       <button id="run" disabled>Analyze</button><button id="cancel" disabled>Cancel</button>
     </div>
-    <progress value="0" max="1"></progress>
+    <progress aria-label="Analysis or export progress" value="0" max="1"></progress>
     <div class="grid">
       <section>
         <div class="panel">
@@ -30,8 +30,8 @@
             01 &nbsp; SOURCE <strong id="time">0.00 s</strong>
           </div>
           <div class="stage">
-            <video controls playsinline preload="auto"></video
-            ><canvas id="overlay"></canvas>
+            <video aria-label="Source clip" controls playsinline preload="auto"></video
+            ><canvas aria-hidden="true" id="overlay"></canvas>
             <div id="empty">
               <svg aria-hidden="true" width="52" height="52" viewBox="0 0 52 52" fill="none" stroke="#62e4cc" stroke-width="2"><rect x="3" y="9" width="46" height="34" rx="6"/><path d="M22 19 33 26 22 33Z" fill="#62e4cc"/></svg>
               <h2>No clip loaded</h2>
@@ -39,9 +39,9 @@
             </div>
           </div>
           <div class="eyes">
-            <div><canvas id="left"></canvas>SCREEN LEFT</div>
-            <div><canvas id="right"></canvas>SCREEN RIGHT</div>
-            <div><canvas id="mouth"></canvas>MOUTH</div>
+            <div><canvas role="img" aria-label="Screen-left eye detail" id="left"></canvas>SCREEN LEFT</div>
+            <div><canvas role="img" aria-label="Screen-right eye detail" id="right"></canvas>SCREEN RIGHT</div>
+            <div><canvas role="img" aria-label="Mouth detail" id="mouth"></canvas>MOUTH</div>
           </div>
         </div>
         <fieldset class="panel" id="replay" aria-label="Replay" hidden>
@@ -56,7 +56,7 @@
           <details>
             <summary>Eye position and blink timing</summary>
             <p>Eye-position proxy · last 2 seconds. Higher means farther to screen right. Gaps indicate unavailable measurements.</p>
-            <canvas id="trail"></canvas>
+            <canvas role="img" aria-label="Two-second eye-position trail" id="trail"></canvas>
             <p id="offsets"></p>
             <p id="blinkTime"></p>
           </details>
@@ -129,11 +129,11 @@
           <div class="row">
             LID OPENNESS · PROXY <strong id="lid">—</strong>
           </div>
-          <canvas class="plot" id="lids"></canvas>
+          <canvas class="plot" role="img" aria-label="Lid openness history" id="lids"></canvas>
           <div class="row">JAW OPEN · MODEL SCORE</div>
-          <canvas class="plot" id="jaws"></canvas>
+          <canvas class="plot" role="img" aria-label="Jaw opening history" id="jaws"></canvas>
           <div class="row">AUDIO · RMS <strong id="level">—</strong></div>
-          <canvas class="plot" id="audio"></canvas>
+          <canvas class="plot" role="img" aria-label="Audio level history" id="audio"></canvas>
         </div>
       </section>
     </div>
@@ -189,7 +189,7 @@
     <footer>
       <p>
         Signals describe movement, not truthfulness. Visual captions can be
-        wrong. Click a trace to seek.
+        wrong. Click a trace or use the Replay slider to seek.
       </p>
       <button id="save" disabled>Export JSON ↓</button>
     </footer>

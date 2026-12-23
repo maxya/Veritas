@@ -354,3 +354,11 @@ footer p {
   max-width: 100%;
 }
 #digest h3 { color: #62e4cc; font-size: 15px; overflow-wrap: anywhere; }
+
+:focus-visible {
+  outline: 3px solid #f6c675;
+  outline-offset: 3px;
+}
+@media (forced-colors: active) {
+  :focus-visible { outline-color: Highlight; }
+}

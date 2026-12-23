@@ -56,6 +56,7 @@ export function setupReview({current, restore}) {
     }
     current().video.pause();
     const player = document.createElement("video");
+    player.setAttribute("aria-label", "Statement replay · " + description(s));
     player.controls = player.playsInline = true;
     player.src = URL.createObjectURL(file);
     player.onloadedmetadata = () => {

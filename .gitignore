@@ -15,3 +15,7 @@ veritas*.json
 IMPLEMENTATION.md
 ROADMAP.md
 VALIDATION.md
+/dist/
+*.tar.gz
+captions.json
+ggml-*.bin

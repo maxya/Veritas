@@ -554,7 +554,8 @@ function updateReplay(i) {
   const f = frames[i];
   $("#sampleIndex").textContent = "Sample " + (i + 1) + " / " + frames.length;
   $("#scrub").value = i;
-  $("#scrub").ariaValueText = stamp(i);
+  $("#scrub").ariaValueText = [stamp(i), "lid " + fmt(f.lid), "jaw " + fmt(f.jaw),
+    f.rms == null ? "audio unavailable" : f.rms.toFixed(1) + " dBFS"].join(", ");
   $("#prev").disabled = i === 0;
   $("#next").disabled = i === frames.length - 1;
   $("#mark").disabled = marks.has(i);

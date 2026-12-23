@@ -53,7 +53,17 @@ func readableAssets(names ...string) bool {
 
 func handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("GET /", http.FileServer(http.Dir("web")))
+	files := http.FileServer(http.Dir("web"))
+	for _, path := range []string{
+		"/{$}", "/index.html", "/style.css", "/app.mjs", "/comparison.mjs", "/continuity.mjs",
+		"/render.mjs", "/replay.mjs", "/review.mjs", "/seek.mjs", "/speech.mjs", "/statements.mjs", "/worker.mjs",
+		"/assets/vision_bundle.mjs", "/assets/face.task", "/assets/blaze.tflite", "/assets/tokens.json",
+		"/assets/ort.wasm.min.mjs", "/assets/ort-wasm-simd-threaded.mjs", "/assets/ort-wasm-simd-threaded.wasm",
+		"/assets/lipread_ctc.int8.onnx", "/assets/wasm/vision_wasm_internal.js", "/assets/wasm/vision_wasm_internal.wasm",
+		"/assets/wasm/vision_wasm_nosimd_internal.js", "/assets/wasm/vision_wasm_nosimd_internal.wasm",
+	} {
+		mux.Handle("GET "+path, files)
+	}
 	mux.HandleFunc("GET /api/status", func(w http.ResponseWriter, r *http.Request) {
 		motion := readableAssets("vision_bundle.mjs", "face.task", "wasm/vision_wasm_internal.js", "wasm/vision_wasm_internal.wasm", "wasm/vision_wasm_nosimd_internal.js", "wasm/vision_wasm_nosimd_internal.wasm")
 		ready := motion && readableAssets("blaze.tflite", "tokens.json", "ort.wasm.min.mjs", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm", "lipread_ctc.int8.onnx")

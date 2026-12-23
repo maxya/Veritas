@@ -1,0 +1,39 @@
+name: Veritas checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - run: |
+          test -z "$(gofmt -l main*.go cmd/audio/*.go)"
+          go test -count=1 ./...
+          go vet ./...
+          for f in web/*.mjs tools/*.mjs; do node --check "$f"; done
+          node --test speech.test.mjs tools/bench.test.mjs tools/docs.test.mjs tools/ui.test.mjs tools/release.test.mjs
+      - if: runner.os == 'Linux'
+        name: Compose policy, FFmpeg, Chromium and source archive
+        run: |
+          sh tools/compose-check.sh
+          docker compose --profile bench build app assets bench
+          docker compose run --rm --no-deps --entrypoint node bench tools/accessibility.mjs
+          sh tools/package-check.sh

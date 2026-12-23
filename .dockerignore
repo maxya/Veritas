@@ -44,3 +44,15 @@ cmd/audio/**
 !web/statements.mjs
 !web/review.mjs
 !web/seek.mjs
+!.dockerignore
+!compose.yaml
+!release/
+release/**
+!release/files
+!release/README.md
+!tools/replay-check.mjs
+!tools/review-check.mjs
+!tools/audio-check.mjs
+!tools/audio-controls.sh
+!tools/demo.mjs
+!tools/accessibility.mjs

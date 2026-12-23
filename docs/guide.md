@@ -147,3 +147,11 @@ After building the benchmark image, run the following offline Chromium check. It
 ~~~sh
 docker compose run --rm --no-deps -T --entrypoint node bench --input-type=module < tools/review-check.mjs
 ~~~
+
+## Keyboard and accessibility
+
+Use **Tab** and **Shift+Tab** to move between controls. A gold outline shows keyboard focus. Press **Enter** on **Open clip** to choose a file and on **Analyze** when ready. Use **Space** or **Enter** on a disclosure heading to expand it.
+
+After analysis, focus the **Analysis sample** slider. Use the arrow keys to move one sample and Home or End to jump to the limits. This provides a keyboard alternative to clicking the plots. The slider exposes the sample time, lid openness, jaw score and audio level as text. Use the numeric readouts alongside the traces. Missing values appear as dashes. The comparison table includes sample counts and the eye trail has a text readout.
+
+Keep the tab active while analyzing or rendering. **Cancel** stops the current operation. The keyboard smoke test checks selected controls in Chromium. Manual screen-reader coverage and full accessibility conformance remain open.

@@ -8,6 +8,8 @@ Veritas runs in your browser. Open a short clip to track blinks, inspect mouth m
 
 *From [Admiral William H. McRaven’s 2014 UT Austin commencement address](https://www.youtube.com/watch?v=yaQZFhrW0fU&t=1108s). Veritas tracked all 86 samples but missed two of six words. The text on screen is the model’s hypothesis. [See the comparison](docs/guide.md#4-check-a-prediction).*
 
+**1.0 release candidate** · [Build and verify the source kit](docs/release.md) · [Keyboard guide](docs/guide.md#keyboard-and-accessibility) · [Contributing](CONTRIBUTING.md)
+
 ## Statement review in 0.6
 
 Link a passage to a local clip, label it **Quoted**, **Transcribed** or **Inferred**, then compare it with another passage. Search by wording or clip label and replay either source. The reviewed outline groups excerpts by clip and time. You can use these tools without either speech model.
@@ -122,7 +124,7 @@ ffmpeg -i input.mp4 -t 4 -an -vf fps=25 -c:v libvpx-vp9 -g 10 -crf 24 -b:v 0 sil
 
 ## Local data flow
 
-Media stays in the browser. Only the optional reference and prediction go to the local Go word scorer. No cloud analysis, analytics or project database. Use a private browser profile without extensions for sensitive work. Keep this server on loopback and do not expose it through a reverse proxy. Web content is served from web/ so keep private clips outside it.
+Media stays in the browser. Only the optional reference and prediction go to the local Go word scorer. No cloud analysis, analytics or project database. Use a private browser profile without extensions for sensitive work. Keep this server on loopback and do not expose it through a reverse proxy. The Go server serves named runtime files only. Keep private inputs outside the checkout. The optional audio adapter reads a clip from standard input in a network-isolated container.
 
 ## Development
 
@@ -132,7 +134,7 @@ go vet ./...
 node --test speech.test.mjs
 ~~~
 
-Node 20+ is only for the optional JavaScript tests. See [benchmark methods and limitations](docs/benchmarks.md) and [reliability checks](#reliability-checks-in-03).
+Use Node 24 for the optional native tests and benchmark tools. See [benchmark methods and limitations](docs/benchmarks.md) and [reliability checks](#reliability-checks-in-03).
 
 ## Local benchmark
 
