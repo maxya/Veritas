@@ -36,12 +36,12 @@ try {
   await page.waitForFunction(() => !document.querySelector("video").paused);
   await page.locator("video").evaluate(v => v.pause());
   assert.ok((await report()) === before, "Caption import changed the visual report");
-  await page.locator("summary").first().click();
-  await page.fill("textarea", "test fixture");
+  await page.locator("summary").filter({hasText:"Compare with known words"}).click();
+  await page.fill("#reference", "test fixture");
   await page.click("#score");
   await page.waitForSelector("#referenceDiff .pairs");
   assert.equal(await page.locator("#referenceDiff .different").count(), JSON.parse(await report()).score.errors);
-  await page.fill("textarea", "");
+  await page.fill("#reference", "");
   assert.equal(await page.locator("#referenceDiff .pairs").count(), 0);
   await page.click("#run");
   assert.equal(await page.locator("#segments button").count(), 0);

@@ -18,13 +18,9 @@
           Choose a short, front-facing clip of one consenting speaker.
         </p>
       </div>
-      <label class="button"
-        >+ Open clip<input
-          hidden
-          type="file"
-          id="file"
-          accept="video/*" /></label
-      ><button id="run" disabled>Analyze</button><button id="cancel" disabled>Cancel</button>
+      <button id="open">+ Open clip</button>
+      <input hidden type="file" id="file" accept="video/*" />
+      <button id="run" disabled>Analyze</button><button id="cancel" disabled>Cancel</button>
     </div>
     <progress value="0" max="1"></progress>
     <div class="grid">
@@ -48,6 +44,51 @@
             <div><canvas id="mouth"></canvas>MOUTH</div>
           </div>
         </div>
+        <fieldset class="panel" id="replay" aria-label="Replay" hidden>
+          <div class="row">04 &nbsp; REPLAY <strong id="sampleIndex"></strong></div>
+          <input type="range" min="0" value="0" id="scrub" aria-label="Analysis sample" />
+          <div class="actions">
+            <button id="prev" aria-label="Previous sample">−40 ms</button>
+            <button id="next" aria-label="Next sample">+40 ms</button>
+            <button id="mark">+ Bookmark</button>
+          </div>
+          <div id="marks" class="actions"></div>
+          <details>
+            <summary>Eye position and blink timing</summary>
+            <p>Eye-position proxy · last 2 seconds. Higher means farther to screen right. Gaps indicate unavailable measurements.</p>
+            <canvas id="trail"></canvas>
+            <p id="offsets"></p>
+            <p id="blinkTime"></p>
+          </details>
+          <details>
+            <summary>Compare motion with a baseline</summary>
+            <p>Mark a range of at least three samples. Move forward by a full range to compare the same length ending at the playhead.</p>
+            <div class="actions">
+              <button id="startBase">Set start</button>
+              <button id="endBase" disabled>Set end</button>
+              <button id="clearBase">Clear</button>
+            </div>
+            <p id="range"></p>
+            <div id="baselineStats" hidden>
+              <table aria-label="Motion comparison">
+                <thead><tr><th>Signal</th><th>Base</th><th>MAD</th><th>Later</th><th>Change</th></tr></thead>
+                <tbody id="comparison"></tbody>
+              </table>
+              <p>Base and Later show medians and valid sample counts. MAD measures the spread around the baseline median. Zero means no median spread.</p>
+            </div>
+          </details>
+          <details>
+            <summary>Export silent video</summary>
+            <p>Includes the source, eye and mouth crops, visual prediction and signal traces. Only share footage with permission.</p>
+            <div class="actions">
+              <select id="layout" aria-label="Video layout">
+                <option value="portrait">Portrait · 9:16</option>
+                <option value="landscape">Landscape · 16:9</option>
+              </select>
+              <button id="render">Export WebM ↓</button>
+            </div>
+          </details>
+        </fieldset>
       </section>
       <section>
         <div class="panel">
@@ -59,6 +100,7 @@
           <details>
             <summary>Compare with known words</summary>
             <textarea
+              id="reference"
               placeholder="Paste a verified transcript after analysis"
               aria-label="Reference transcript"
             ></textarea
@@ -95,6 +137,55 @@
         </div>
       </section>
     </div>
+    <details id="review" class="panel">
+      <summary>05 &nbsp; Statement review <strong id="reviewCount">0 statements</strong></summary>
+      <p>Link a clip, mark a passage and describe its source. Review data stays in this tab until you save a separate file. Anyone with that file can read the notes.</p>
+      <div class="actions">
+        <button id="attach" disabled>Link current clip</button>
+        <button id="writeReview">Save review</button>
+        <button id="readReview">Open review</button>
+        <input id="reviewFile" type="file" accept=".json" hidden />
+        <button id="clearReview">Clear review</button>
+      </div>
+      <p role="status" id="reviewStatus"></p>
+      <form id="statementForm" hidden>
+        <div class="fields">
+          <label>Clip label<input id="clipLabel" required maxlength="80" /></label>
+          <label>Start (ms)<input id="fromMs" type="number" min="0" required /></label>
+          <label>End (ms)<input id="toMs" type="number" min="1" required /></label>
+        </div>
+        <div class="actions">
+          <button type="button" id="inPoint">Start here</button>
+          <button type="button" id="outPoint">End here</button>
+          <button type="button" id="useVisual">Use visual hypothesis</button>
+        </div>
+        <label>Statement<textarea id="quote" required maxlength="2000" rows="2" placeholder="Enter the words or your interpretation"></textarea></label>
+        <div class="actions">
+          <label>Source <select id="sourceType"><option>Quoted</option><option>Transcribed</option><option>Inferred</option></select></label>
+          <label>Status <select id="reviewState"><option>Unreviewed</option><option>Reviewed</option></select></label>
+          <button id="addStatement">Add statement</button>
+          <button type="button" id="newStatement">Reset</button>
+        </div>
+      </form>
+      <div class="actions">
+        <input id="findStatement" type="search" placeholder="Search clips, statements and notes" aria-label="Search review" />
+        <label><input id="reviewedOnly" type="checkbox" /> Reviewed only</label>
+      </div>
+      <div id="evidence"></div>
+      <details id="outline">
+        <summary>Reviewed passages by clip</summary>
+        <p>First lines from reviewed statements in time order. Search narrows this list. Select a line to check the source.</p>
+        <div id="digest"></div>
+      </details>
+      <div id="statements"></div>
+      <div id="compareReview" hidden>
+        <h2>Compare two passages</h2>
+        <div id="selected"></div>
+        <label>Comparison note<textarea id="pairNote" rows="2" maxlength="2000"></textarea></label>
+        <div class="actions"><button id="savePair">Save comparison</button><button id="resetPair">Cancel comparison</button></div>
+      </div>
+      <div id="pairs"></div>
+    </details>
     <footer>
       <p>
         Signals describe movement, not truthfulness. Visual captions can be

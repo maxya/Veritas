@@ -18,19 +18,14 @@ export async function audit(browser, origin, { path, reference, vfr, mirrored, r
     );
     const measure = (variable) => page.evaluate(async ({values, variable}) => {
       const video = document.querySelector("video");
+      const {seekSample} = await import("/seek.mjs");
+      const {signal} = new AbortController();
       const ctx = document
         .createElement("canvas")
         .getContext("2d", { willReadFrequently: true });
       const errors = [];
       for (const i of [0, 25, 49, 8, 37, 1, 48]) {
-        await new Promise((resolve, reject) => {
-          const timer = setTimeout(() => reject(Error("Seek stalled")), 6000);
-          video.onseeked = () => {
-            clearTimeout(timer);
-            resolve();
-          };
-          video.currentTime = (i + 0.5) / 25;
-        });
+        await seekSample(video, (i + 0.5) / 25, signal);
         ctx.drawImage(video, 0, 0);
         const pixel = ctx.getImageData(20, 20, 1, 1).data[0];
         const nearest = values.reduce(

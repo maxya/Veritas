@@ -42,21 +42,32 @@ try {
   }
   await seek(1.62);
   await shot("dashboard");
+  await page.getByText("Compare motion with a baseline").click();
+  await seek(0.22);
+  await page.click("#startBase");
+  await seek(0.62);
+  await page.click("#endBase");
+  await seek(1.62);
+  await page.click("#mark");
+  await page.getByText("Export silent video").click();
+  await shot("replay", page.locator("#replay"));
+  await page.getByText("Compare motion with a baseline").click();
+  await page.getByText("Export silent video").click();
   await seek(2.94);
-  await shot("edit", page.locator("section").first());
+  await shot("edit", page.locator(".panel").first());
   const [download] = await Promise.all([page.waitForEvent("download"), page.click("#save")]);
   const report = JSON.parse(readFileSync(await download.path(), "utf8"));
   if (!report.visual?.trim() || report.frames !== report.tracked)
     throw Error("Expected a fully tracked speech example");
   {
-    await page.locator("summary").first().click();
-    await shot("compare", page.locator(".panel").nth(1));
-    await page.fill("textarea", readFileSync("/reference.txt","utf8").trim());
+    await page.locator("summary").filter({hasText:"Compare with known words"}).click();
+    await shot("compare", page.locator("section").nth(1).locator(".panel").first());
+    await page.fill("#reference", readFileSync("/reference.txt","utf8").trim());
     await page.click("#score");
     await page.waitForFunction(() => document.querySelector("output").textContent.includes("WER"));
     console.log(await page.textContent("output"));
-    await shot("score", page.locator(".panel").nth(1));
-    await page.locator("summary").first().click();
+    await shot("score", page.locator("section").nth(1).locator(".panel").first());
+    await page.locator("summary").filter({hasText:"Compare with known words"}).click();
   }
   await analyze("wide", "1106.00", "3.20", "fps=25");
   await seek(0.42);

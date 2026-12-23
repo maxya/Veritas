@@ -2,11 +2,23 @@
 
 Veritas runs in your browser. Open a short clip to track blinks, inspect mouth movements and replay a moment alongside its audio level. The optional English **lip reading** model predicts words from video alone. Compare them with a verified transcript to measure word error rate.
 
-[Run with Docker](#run-with-docker-compose) · [Illustrated guide](docs/guide.md) · [Astra video analysis comparison](docs/astra-video-analysis.md) · [Benchmark results](docs/benchmarks.md)
+[Run with Docker](#run-with-docker-compose) · [Illustrated guide](docs/guide.md) · [Astra video analysis comparison](docs/astra-video-analysis.md) · [Statement review](docs/guide.md#review-statements-across-clips) · [Benchmark results](docs/benchmarks.md)
 
 ![Veritas analyzing Admiral McRaven’s address with eye and mouth tracking, a visual speech hypothesis and synchronized traces](docs/images/dashboard.png)
 
 *From [Admiral William H. McRaven’s 2014 UT Austin commencement address](https://www.youtube.com/watch?v=yaQZFhrW0fU&t=1108s). Veritas tracked all 86 samples but missed two of six words. The text on screen is the model’s hypothesis. [See the comparison](docs/guide.md#4-check-a-prediction).*
+
+## Statement review in 0.6
+
+Link a passage to a local clip, label it **Quoted**, **Transcribed** or **Inferred**, then compare it with another passage. Search by wording or clip label and replay either source. The reviewed outline groups excerpts by clip and time. You can use these tools without either speech model.
+
+Use **Save review** before closing the tab. The separate review JSON contains your text, notes, bookmarks and clip hashes. Store it privately outside this repository. [Follow the two-clip example](docs/guide.md#review-statements-across-clips).
+
+## Replay and video export in 0.5
+
+After **Analyze**, use **Replay** below the video to step through 40 ms samples, bookmark a moment or compare motion across two windows. The eye-position trail shows the last two seconds. Select **Export silent video** to download a portrait (1080 × 1920) or landscape (1920 × 1080) WebM in Chromium.
+
+The video includes identifiable footage, magnified eye and mouth views, the visual hypothesis or abstention reason, and signal traces. Keep it private unless you have permission to share it. [Try the replay walkthrough](docs/guide.md#replay-and-bookmarks).
 
 ## Looking for the Astra 6.3 lie detector?
 
@@ -40,10 +52,11 @@ The app and benchmark mount the models volume read-only. An existing research in
 
 ~~~sh
 docker compose run --rm --build bench
+docker compose run --rm --no-deps -T --entrypoint node bench --input-type=module < tools/replay-check.mjs
 docker compose run --rm --no-deps --entrypoint sh bench -c 'cat /results/veritas-results-*/aggregate.md'
 ~~~
 
-The benchmark has loopback only. The second command prints all retained aggregates from the private results volume. To use real data, set PILOT to an absolute directory outside the checkout containing pilot.jsonl and its relative clips. Mount only that directory, read-only. Ensure the container node user can read it.
+The benchmark has loopback only. The second command checks replay and both WebM layouts with generated media and FFmpeg. The third prints all retained aggregates from the private results volume. To use real data, set PILOT to an absolute directory outside the checkout containing pilot.jsonl and its relative clips. Mount only that directory, read-only. Ensure the container node user can read it.
 
 ~~~sh
 VERITAS_RESEARCH=1 CHALLENGES=1 docker compose run --rm --build -v "$PILOT:/pilot:ro" bench /pilot/pilot.jsonl

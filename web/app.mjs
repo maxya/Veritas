@@ -1,3 +1,7 @@
+import { seekSample } from "./seek.mjs";
+import { setupReview } from "./review.mjs";
+import { blinkMonitor, compareWindow, eyeOffset, eyeTrace } from "./replay.mjs";
+import { render } from "./render.mjs";
 import { align, captions } from "./comparison.mjs";
 import { shotMonitor } from "./continuity.mjs";
 import { transform, crop, infer, releaseDecoder } from "./speech.mjs";
@@ -38,26 +42,19 @@ const ready = setup()
     msg("Model load failed. Check model setup in README and reload.");
     return false;
   });
-function seek(t, signal) {
-  return new Promise((resolve, reject) => {
-    signal.throwIfAborted();
-    const abort = () => done(signal.reason);
-    const timer = setTimeout(() => done(Error("Seek timed out")), 6000);
-    function done(error) {
-      clearTimeout(timer);
-      v.onseeked = null;
-      signal.removeEventListener("abort", abort);
-      if (error) reject(error);
-      else resolve();
-    }
-    signal.addEventListener("abort", abort);
-    v.onseeked = () => done();
-    v.currentTime = t;
-  });
-}
+const seek = (time, signal) => seekSample(v, time, signal);
 let job = new AbortController(),
   generation = 0;
+let rendering, baseStart, baseEnd;
+const marks = new Set();
 function clear() {
+  rendering?.abort();
+  rendering = null;
+  marks.clear();
+  baseStart = baseEnd = null;
+  $("#marks").textContent = "";
+  $("#replay").hidden = true;
+  $("#replay").disabled = false;
   job.abort();
   job = new AbortController();
   generation++;
@@ -73,15 +70,17 @@ function clear() {
   $("#captions").disabled = true;
   $("#referenceDiff").textContent = "";
   $("#save").disabled = $("#score").disabled = true;
-  $("output").textContent = $("textarea").value = "";
+  $("output").textContent = $("#reference").value = "";
   $("#text").textContent = "Awaiting analysis";
   $("#coverage").textContent = "—";
   $("progress").value = 0;
   for (const c of document.querySelectorAll("canvas")) c.width = c.width;
 }
+$("#open").onclick = () => $("#file").click();
 $("#file").onchange = async (e) => {
   const f = e.target.files[0];
   if (!f) return;
+  e.target.value = "";
   v.pause();
   clear();
   releaseDecoder();
@@ -92,6 +91,7 @@ $("#file").onchange = async (e) => {
   v.removeAttribute("src");
   v.load();
   clip = null;
+  review.detach();
   $("#empty").style.display = "grid";
   if (f.size > 100 * 1024 * 1024) return msg("Choose a file under 100 MiB.");
   v.onerror = () => msg("Cannot decode this video. Try WebM.");
@@ -105,6 +105,7 @@ $("#file").onchange = async (e) => {
     if (!loaded) return msg("Check model setup in README and reload.");
     {
       clip = f;
+      review.updateControls();
       msg(
         "Ready · " +
           v.videoWidth +
@@ -139,7 +140,7 @@ async function levels(n) {
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 function sample(t, rms) {
   const r = face.detect(v),
-    f = { t, rms: rms ?? null };
+    f = { t, rms: rms ?? null, leftOffset: null, rightOffset: null };
   if (r.faceLandmarks.length !== 1) return f;
   const pts = r.faceLandmarks[0].map((p) => [
     p.x * v.videoWidth,
@@ -156,6 +157,8 @@ function sample(t, rms) {
     [362, 263, 386, 374, 473, 474, 475, 476, 477],
     [61, 291, 13, 14, 0, 17],
   ].map((ids) => ids.map((j) => pts[j]));
+  f.leftOffset = eyeOffset(f.groups[0], v.videoWidth, v.videoHeight, 1 - scores.eyeBlinkRight);
+  f.rightOffset = eyeOffset(f.groups[1], v.videoWidth, v.videoHeight, 1 - scores.eyeBlinkLeft);
   if (blaze) {
     const det = blaze.detect(v).detections;
     if (det.length === 1)
@@ -171,6 +174,7 @@ $("#run").onclick = async () => {
   const id = generation,
     { signal } = job;
   busy = true;
+  review.updateControls();
   $("#cancel").disabled = false;
   v.pause();
   v.controls = false;
@@ -182,21 +186,14 @@ $("#run").onclick = async () => {
     signal.throwIfAborted();
     const monitor = shotMonitor();
     let cut = null;
-    let closed = false,
-      count = 0;
+    const blink = blinkMonitor();
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / fps;
       await seek(t, signal);
       signal.throwIfAborted();
       const f = sample(t, sound[i]);
       if (research && cut === null && monitor(v, f.groups)) cut = (i - 2) / fps;
-      if (f.lid == null) closed = false;
-      else if (f.lid < 0.35) closed = true;
-      else if (closed && f.lid > 0.65) {
-        closed = false;
-        count++;
-      }
-      f.blinks = count;
+      blink(f, i);
       frames.push(f);
       pr.value = ((i + 1) / n) * (research ? 0.48 : 1);
       msg("Tracking face · " + (i + 1) + " / " + n);
@@ -208,7 +205,7 @@ $("#run").onclick = async () => {
       fps,
       frames: n,
       tracked: good,
-      blinkEvents: count,
+      blinkEvents: frames.at(-1).blinks,
       visual: null,
       reason: "Speech model absent",
       truthfulness: "undetermined",
@@ -283,8 +280,12 @@ $("#run").onclick = async () => {
       $("#save").disabled = false;
       $("#captions").disabled = false;
       $("#score").disabled = result.visual === null;
+      $("#replay").hidden = false;
+      $("#scrub").max = frames.length - 1;
     }
     busy = false;
+    review.updateControls();
+    review.syncMarks(true);
     v.controls = true;
     $("#file").disabled = $("#run").disabled = false;
     v.currentTime = 0;
@@ -292,14 +293,17 @@ $("#run").onclick = async () => {
   }
 };
 $("#cancel").onclick = () => {
+  if (rendering) return rendering.abort();
   clear();
   $("#run").disabled = !clip;
+  review.updateControls();
   msg("Analysis cancelled");
 };
-function paint() {
-  if (busy) return;
-  const idx = Math.min(frames.length - 1, Math.floor(v.currentTime * fps)),
+function paint(override) {
+  if (busy && !Number.isInteger(override)) return;
+  const idx = Number.isInteger(override) ? override : playhead(),
     f = frames[idx];
+  if (f && result) updateReplay(idx);
   $("#time").textContent = v.currentTime.toFixed(2) + " s";
   $("#blinks").textContent = f?.groups ? f.blinks : "—";
   $("#iris").textContent = f?.iris ? f.iris.toFixed(1) + " px" : "—";
@@ -365,6 +369,7 @@ v.onseeked = null;
 v.addEventListener("seeked", paint);
 v.addEventListener("loadeddata", paint);
 v.onplay = () => {
+  if (busy) return v.pause();
   function tick() {
     paint();
     if (!v.paused) requestAnimationFrame(tick);
@@ -375,7 +380,7 @@ document.querySelectorAll(".plot").forEach(
   (el) =>
     (el.onclick = (e) => {
       if (!busy && frames.length)
-        v.currentTime = (v.duration * e.offsetX) / el.clientWidth;
+        goTo(Math.floor(frames.length * e.offsetX / el.clientWidth));
     }),
 );
 let scoreRevision = 0;
@@ -385,7 +390,7 @@ function invalidateScore() {
   if (result) delete result.score;
   $("output").textContent = "";
 }
-$("textarea").oninput = invalidateScore;
+$("#reference").oninput = invalidateScore;
 $("#score").onclick = async () => {
   invalidateScore();
   const revision = scoreRevision;
@@ -398,7 +403,7 @@ $("#score").onclick = async () => {
       signal,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        reference: $("textarea").value,
+        reference: $("#reference").value,
         hypothesis: result.visual,
       }),
     });
@@ -410,7 +415,7 @@ $("#score").onclick = async () => {
     const s = await r.json();
     if (!valid()) return;
     result.score = s;
-    showDiff($("#referenceDiff"), "Reference", $("textarea").value, result.visual);
+    showDiff($("#referenceDiff"), "Reference", $("#reference").value, result.visual);
     $("output").textContent =
       fmt(s.wer) + " WER · " + s.errors + " / " + s.words;
   } catch {
@@ -424,6 +429,8 @@ $("#save").onclick = () => {
       [
         JSON.stringify({
           ...result,
+          bookmarksMs: sortedMarks().map(i => i * 40 + 20),
+          baseline: baseEnd == null ? null : {startMs: baseStart * 40, endMs: (baseEnd + 1) * 40},
           samples: frames.map(({ groups, keys, ...s }) => s),
         }),
       ],
@@ -486,3 +493,166 @@ $("#captions").onchange = async (event) => {
     if (revision === captionRevision) status.textContent = e.message;
   }
 };
+
+function playhead() {
+  return Math.min(frames.length - 1, Math.floor(v.currentTime * fps));
+}
+function goTo(index) {
+  if (busy || !frames.length) return;
+  v.pause();
+  v.currentTime = frames[Math.max(0, Math.min(frames.length - 1, index))].t;
+}
+$("#scrub").oninput = e => goTo(Number(e.target.value));
+$("#prev").onclick = () => goTo(playhead() - 1);
+$("#next").onclick = () => goTo(playhead() + 1);
+const sortedMarks = () => [...marks].sort((a, b) => a - b);
+const stamp = i => frames[i].t.toFixed(2) + " s";
+function listMarks() {
+  const list = $("#marks");
+  list.textContent = "";
+  for (const i of sortedMarks()) {
+    const group = document.createElement("div");
+    const jump = document.createElement("button");
+    jump.textContent = stamp(i);
+    jump.onclick = () => goTo(i);
+    const remove = document.createElement("button");
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", "Remove bookmark at " + stamp(i));
+    remove.onclick = () => {
+      marks.delete(i);
+      review.syncMarks();
+      listMarks();
+      updateReplay(playhead());
+    };
+    group.append(jump, remove);
+    list.append(group);
+  }
+}
+$("#mark").onclick = () => {
+  if (busy) return;
+  const i = playhead();
+  marks.add(i);
+  review.syncMarks();
+  listMarks();
+  updateReplay(i);
+};
+$("#startBase").onclick = () => {
+  baseStart = playhead();
+  baseEnd = null;
+  updateReplay(baseStart);
+};
+$("#endBase").onclick = () => {
+  baseEnd = playhead();
+  updateReplay(baseEnd);
+};
+$("#clearBase").onclick = () => {
+  baseStart = baseEnd = null;
+  updateReplay(playhead());
+};
+
+function updateReplay(i) {
+  const f = frames[i];
+  $("#sampleIndex").textContent = "Sample " + (i + 1) + " / " + frames.length;
+  $("#scrub").value = i;
+  $("#scrub").ariaValueText = stamp(i);
+  $("#prev").disabled = i === 0;
+  $("#next").disabled = i === frames.length - 1;
+  $("#mark").disabled = marks.has(i);
+  $("#endBase").disabled = baseStart == null || i < baseStart + 2;
+  eyeTrace($("#trail"), frames, i);
+  const num = n => n == null ? "—" : n.toFixed(3);
+  const difference = f.leftOffset == null || f.rightOffset == null
+    ? null : Math.abs(f.leftOffset - f.rightOffset);
+  $("#offsets").textContent = "Left (mint) " + num(f.leftOffset) + " · Right (gold) " +
+    num(f.rightOffset) + " · Difference " + num(difference);
+  const last = frames.slice(0, i + 1).findLast(s => s.blinkMs != null);
+  $("#blinkTime").textContent = last
+    ? "Last measured blink · " + last.blinkMs + " ms · reopened at " + last.t.toFixed(2) + " s"
+    : "No complete blink measured yet";
+  $("#range").textContent = baseStart == null ? "No baseline selected" :
+    "Baseline · " + stamp(baseStart) + (baseEnd == null ? " → …" : " → " + stamp(baseEnd));
+  const comparison = $("#comparison");
+  comparison.textContent = "";
+  $("#baselineStats").hidden = baseEnd == null;
+  if (baseEnd == null) return;
+  const size = baseEnd - baseStart + 1;
+  if (i - size >= baseEnd) $("#range").textContent += " · Later " + stamp(i - size + 1) + " → " + stamp(i);
+  for (const [label, key] of [["Lid", "lid"], ["Jaw", "jaw"], ["Iris (px)", "iris"]]) {
+    const c = compareWindow(frames, baseStart, baseEnd, i, key);
+    const row = comparison.insertRow();
+    const heading = document.createElement("th");
+    heading.scope = "row";
+    heading.textContent = label;
+    row.append(heading);
+    for (const [value, count] of [[c.base, c.baselineCount], [c.mad],
+      [c.recent, i - size >= baseEnd ? c.recentCount : null], [c.delta]]) {
+      const cell = row.insertCell();
+      cell.textContent = num(value);
+      if (count != null) {
+        const note = document.createElement("small");
+        note.textContent = count + "/" + size;
+        cell.append(note);
+      }
+    }
+  }
+}
+
+$("#render").onclick = async () => {
+  if (!result || busy) return;
+  const controller = rendering = new AbortController();
+  const portrait = $("#layout").value === "portrait";
+  const saved = v.currentTime;
+  v.pause();
+  busy = true;
+  review.updateControls();
+  v.controls = false;
+  $("#run").disabled = $("#replay").disabled = true;
+  $("#cancel").disabled = false;
+  msg("Preparing silent video…");
+  try {
+    const blob = await render(v, result, portrait, async i => {
+      await seek(frames[i].t, controller.signal);
+      controller.signal.throwIfAborted();
+      paint(i);
+      $("progress").value = (i + 1) / frames.length;
+      msg("Rendering silent video · " + (i + 1) + " / " + frames.length);
+    }, controller.signal);
+    controller.signal.throwIfAborted();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = portrait ? "veritas-portrait.webm" : "veritas-landscape.webm";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    msg("Silent video exported");
+  } catch (error) {
+    if (rendering === controller)
+      msg(controller.signal.aborted ? "Export cancelled" : "Export failed · " + error.message);
+  } finally {
+    if (rendering === controller) {
+      rendering = null;
+      busy = false;
+      review.updateControls();
+      v.controls = true;
+      $("#run").disabled = $("#replay").disabled = false;
+      $("#cancel").disabled = true;
+      $("progress").value = 1;
+      v.currentTime = saved;
+      paint();
+    }
+  }
+};
+
+const review = setupReview({
+  current: () => ({
+    file: clip, video: v, busy, analyzed: Boolean(result), visual: result?.visual,
+    marks: sortedMarks().map(i => i * 40 + 20),
+  }),
+  restore(times) {
+    for (const ms of times) {
+      const i = (ms - 20) / 40;
+      if (i < frames.length) marks.add(i);
+    }
+    listMarks();
+    if (frames.length) updateReplay(playhead());
+  },
+});

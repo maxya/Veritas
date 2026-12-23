@@ -97,3 +97,53 @@ Run the generated audio controls separately. The adapter should return no captio
 ~~~sh
 docker compose run --rm --no-deps -T --entrypoint sh audio < tools/audio-controls.sh
 ~~~
+
+## Replay and bookmarks
+
+After analysis, the **Replay** panel appears below the source. Pause and use **−40 ms** or **+40 ms**, or focus the slider and use the arrow keys. Each step moves one analysis sample. At 25 samples per second the first center is 0.02 s. Depending on the source frame rate, two steps can show the same camera frame or skip one.
+
+1. In the McRaven example, move to sample 41 at **1.62 s**. Select **+ Bookmark**. Click its timestamp to return, or **×** to remove it.
+2. Open **Compare motion with a baseline**. Use **Set start** at 0.22 s and **Set end** at 0.62 s. This selects 11 sample centers, including both endpoints.
+3. Click the 1.62 s bookmark. The second window now covers 1.22–1.62 s. The median jaw score fell from 0.236 to 0.173, even though the instantaneous score at the bookmark is 40%. The table describes a window, so a brief peak can differ from its median.
+
+![Replay with a bookmark at 1.62 seconds, two 11-sample windows and the portrait export option](images/replay.png)
+
+**MAD** is the median absolute deviation from the baseline median. A zero MAD is possible even when some samples differ. Change uses the original units and is computed before rounding. Each median needs three valid samples. Dashes indicate missing data or an incomplete later window. A baseline is a comparison you choose, with no interpretation of what is normal for that speaker.
+
+**Eye position and blink timing** shows two seconds of screen-relative iris offsets measured in fractions of eye width. Zero is the midpoint between the eye corners. The difference is the absolute separation of the two offsets. Closed, tiny or poorly tracked eyes can leave gaps. Occlusion and head motion can still distort tracking. The blink duration estimates the time between detected closure and reopening in 40 ms steps. These measurements cannot establish where someone is looking or what they are thinking.
+
+**Export JSON** includes sorted bookmark times in milliseconds and a baseline interval from the beginning of the first selected sample to the end of the last, with an exclusive end. These times differ by 20 ms from the displayed sample centers. Baseline selection resets on reanalysis or replacement. To restore bookmarks later, link the clip in Statement review and use Save review. The regular analysis JSON is export-only.
+
+## Export a silent video
+
+Choose **Export silent video**, select **Portrait · 9:16** or **Landscape · 16:9**, then click **Export WebM**. Keep the tab active. The browser renders the entire analyzed sequence at 25 fps. You can cancel with the toolbar button and keep the analysis. The playhead returns to its previous position, paused.
+
+Chromium needs WebCodecs with VP8 encoding. The file contains the source image, enlarged eyes and mouth, tracking coverage, synchronized plots and the experimental visual caption or reason it was withheld. The caption applies to the clip as a whole. Long predictions can end in an ellipsis. The audio level remains visible even though the file contains no audio track. Imported captions, reference text, scores and bookmarks stay out of the video. Only share it with permission.
+
+## Review statements across clips
+
+Open a short clip, expand **Statement review** below the signal panels and choose **Link current clip**. Wait for the source label to appear. You can do this before analysis.
+
+1. **Mark the passage.** Pause at the first word and choose **Start here**. Move to the end and choose **End here**. You can also enter milliseconds directly. For example, 300 to 900 selects 0.300–0.900 seconds. The times refer to the selected clip, so trimming a recording changes its time origin.
+2. **Record the source.** Give the clip a label. Use **Quoted** for words checked directly against the recording, **Transcribed** for a transcript and **Inferred** for your interpretation. **Use visual hypothesis** copies a nonempty visual prediction for the entire clip and sets it to Inferred and Unreviewed. Check the original before marking a statement Reviewed.
+3. **Add statement** saves the card in this tab. Open and link a second clip. Add its passage and choose **Compare** on each card. Enter your own note, then select **Save comparison**. The example below uses two illustrative entries. A useful question is whether both opening times refer to the same date.
+4. **Check the evidence.** Select **Replay** on either side. The small player starts at the saved time and pauses near the end. Playback boundaries are approximate. **Edit** lets you correct the statement. Changing its words, source type or times resets the status to Unreviewed. Existing comparison notes remain attached, so revisit them after corrections.
+5. **Find a passage.** Search clip labels, wording or comparison notes. **Reviewed only** requires both sides of a saved comparison to be reviewed. **Reviewed passages by clip** lists the first line of each matching reviewed entry in time order, capped at 120 characters. Select an excerpt to replay it.
+
+![Two illustrative statement cards with separate source labels, review status and replay controls](images/statements.png)
+
+### Keep or reopen a review
+
+**Save review** downloads `veritas-review.json`. Finish adding or updating each statement and saving comparison notes first. Drafts are excluded. The file contains readable text and identifiers. It omits videos, original filenames and folder paths. Save it privately outside the checkout. The regular **Export JSON** and silent WebM omit review notes.
+
+After a reload choose **Open review**. Use **Relink source** on a card to select the original file. Veritas checks the file’s SHA-256 hash before replay. A re-encoded copy will differ. Matching the hash does not verify any quotation. To restore bookmarks in the main player, use **Open clip**, **Link current clip** and **Analyze** on the original. Linking merges review bookmarks with any already in the player.
+
+**Clear review** releases the linked files and removes the review from this tab. The main clip and its current analysis stay open. Downloaded reviews remain on disk. Reviews support up to 100 clips, 500 statements and 500 comparisons. The import limit is 16 MiB. No cloud service receives the text or media.
+
+### Test statement review
+
+After building the benchmark image, run the following offline Chromium check. It creates two synthetic clips and disposable notes, verifies replay, search, comparison, file matching and bookmark recovery, then removes the test container.
+
+~~~sh
+docker compose run --rm --no-deps -T --entrypoint node bench --input-type=module < tools/review-check.mjs
+~~~

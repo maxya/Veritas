@@ -257,3 +257,100 @@ footer p {
   border-bottom: 2px solid currentColor;
   background: #382e22;
 }
+#replay {
+  min-inline-size: 0;
+  margin: 0 0 14px;
+}
+#scrub, #trail {
+  width: 100%;
+  accent-color: #62e4cc;
+  margin: 14px 0;
+}
+#trail { background: #080f17; }
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.actions button, .actions select {
+  font: 600 14px system-ui;
+  border-radius: 7px;
+  border: 1px solid #354b5d;
+  padding: 9px 12px;
+  background: #203141;
+  color: white;
+}
+#marks button { color: #62e4cc; background: #122831; }
+#marks button:first-child { border-radius: 7px 0 0 7px; }
+#marks button:last-child { border-radius: 0 7px 7px 0; }
+#render { color: #102331; background: #62e4cc; }
+#baselineStats table {
+  width: 100%;
+  font: 14px monospace;
+  text-align: right;
+  border-collapse: collapse;
+}
+#baselineStats th, #baselineStats td {
+  padding: 8px 2px;
+  border-bottom: 1px solid #263848;
+}
+#baselineStats th { color: #a0b4c4; }
+#baselineStats th:first-child { text-align: left; }
+#baselineStats small { display: block; margin-top: 3px; }
+@media (max-width: 460px) {
+  #baselineStats table { font-size: 12px; }
+  .actions button { padding: 9px; }
+}
+
+#review > summary { margin: 0; font-size: 15px; }
+#reviewCount { float: right; }
+#review form, #compareReview, #review article {
+  margin: 14px 0;
+  padding: 16px;
+  border: 1px solid #304456;
+  border-radius: 10px;
+  background: #0b151f;
+  overflow-wrap: anywhere;
+}
+#review label { display: block; font-size: 14px; color: #bbcddb; }
+#review input:not([type=checkbox]), #review select, #review textarea {
+  background: #09111a;
+  border: 1px solid #354b5d;
+  border-radius: 6px;
+  padding: 9px;
+  color: white;
+  font: inherit;
+  min-width: 0;
+  max-width: 100%;
+}
+#review textarea { resize: vertical; margin: 6px 0; }
+#review .fields, #statements, #selected, .sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 12px;
+}
+#review .fields { grid-template-columns: 2fr 1fr 1fr; }
+#review .fields input { display: block; width: 100%; margin-top: 5px; }
+#review .actions { align-items: center; margin: 10px 0; }
+#review #findStatement { flex: 1 1 270px; }
+#addStatement, #savePair { color: #102331; background: #62e4cc; }
+#review article > div:first-of-type { white-space: pre-wrap; }
+#reviewStatus { color: #f6c675; }
+#evidence video { position: static; display: block; max-height: 320px; margin-bottom: 10px; }
+@media (max-width: 700px) {
+  #statements, #selected, .sides { grid-template-columns: minmax(0,1fr); }
+  #review .fields { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  #review .fields label:first-child { grid-column: 1 / -1; }
+  #reviewCount { float: none; display: block; margin-top: 8px; }
+  #review article { padding: 9px; }
+}
+#digest button {
+  display: block;
+  margin: 6px 0;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+#digest h3 { color: #62e4cc; font-size: 15px; overflow-wrap: anywhere; }

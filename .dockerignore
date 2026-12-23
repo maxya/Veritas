@@ -39,3 +39,8 @@ cmd/audio/**
 !cmd/audio/main.go
 !cmd/audio/main_test.go
 !web/comparison.mjs
+!web/replay.mjs
+!web/render.mjs
+!web/statements.mjs
+!web/review.mjs
+!web/seek.mjs
